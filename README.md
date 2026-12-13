@@ -34,7 +34,8 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 | `bench/live_check.py` | Prints timestamps and scheduler decisions for a mini-trace or a judge-supplied trace |
 | `tools/probe_batch_invariance.py` | T4 probe: is batching bitwise exact? (why we do not batch) |
 | `tests/` | CPU tests: exactness vs the oracle, reuse, contract, canary, mutation test |
-| `docs/` | Walkthrough of every design decision and the evidence behind it |
+| `docs/EXPLAINED.md` | Everything explained from first principles (start here) |
+| `docs/` | Walkthrough, report notes, Colab steps |
 
 ## Tests (CPU, no GPU needed)
 
