@@ -10,7 +10,7 @@ Everything below is clicking and copy-paste; no coding. Budget about an hour the
 ## B. Run it on a Colab T4
 1. Go to colab.research.google.com → **File → Upload notebook** → choose `colab_run.ipynb` from the zip.
 2. **Runtime → Change runtime type → T4 GPU → Save.** Do this before running any cell.
-3. In cell 2, replace `YOUR-NAME/drafts-on-two-clocks` with your repository's address.
+3. Cell 2 already points at your repository.
 4. Run the cells top to bottom (click each cell, press Shift+Enter, wait for it to finish).
 5. What "good" looks like:
    - cell 1 prints `Tesla T4`;
