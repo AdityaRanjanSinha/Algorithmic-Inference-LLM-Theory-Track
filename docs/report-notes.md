@@ -30,7 +30,22 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 | Pressure p95 TTFT | 9.45 s | 9.28 s | 8.29 s |
 | Pressure makespan | 10.61 s | 10.43 s | 10.44 s |
 
-### First T4 run (13 Dec 2026, Tesla T4, torch 2.12.0+cu126, transformers 5.15.1), medians of 3
+### Final T4 run, fixed code (commit e1a36cb), medians of 3: this is results/practice.json
+| Public trace | Baseline | Ablation | Optimized |
+|---|---|---|---|
+| exact fraction (min of 3) | 1.000 | 1.000 | 1.000 |
+| Burst p95 TTFT | 8,080 ms | 6,606 ms | 4,469 ms |
+| Burst makespan | 11,282 ms | 9,352 ms | 9,433 ms |
+| Pressure p95 worst gap | 374.3 ms | 352.7 ms | 294.0 ms |
+| Pressure p95 TTFT | 11,863 ms | 11,559 ms | 9,983 ms |
+| Pressure makespan | 13,196 ms | 13,318 ms | 13,060 ms |
+| Peak allocated MiB (burst / pressure) | 3,075 / 3,106 | 3,157 / 3,372 | 3,156 / 3,371 |
+| Engine steps per Burst run | 60 | 58 | 81-94 (was ~3,200 before the fix) |
+
+- Points implied on the public pair: Burst 20 x 8080/(2 x 4469) = 18.1; Pressure 20 x 374.3/(2 x 294.0) = 12.7. All guards pass.
+- Calibration: decode 33.9 ms, 128-token chunk 33.4 ms.
+
+### First T4 run, before the idle-step fix (13 Dec 2026, Tesla T4, torch 2.12.0+cu126, transformers 5.15.1), medians of 3
 | Public trace | Baseline | Ablation | Optimized |
 |---|---|---|---|
 | exact fraction (min of 3) | 1.000 | 1.000 | 1.000 |
