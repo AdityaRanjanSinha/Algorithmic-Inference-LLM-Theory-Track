@@ -1,0 +1,139 @@
+"""The one command that reproduces results/practice.json (run on a Colab T4).
+
+    python bench/prepare_inputs.py --out public-inputs.json      # tokenise the public traces (once)
+    python bench/run_practice.py --inputs public-inputs.json --out results/practice.json
+
+For each workload (burst, pressure) and each variant (baseline, optimized, ablation):
+  warm up once with the brief's warmup requests, then run 3 timed replays, each with a fresh engine,
+  resetting peak-memory stats before each replay. Also computes the oracle (each request alone) and
+  reports exactness, the official metrics, engine counters and a decision trace of one optimized run.
+
+    python bench/run_practice.py --cpu-smoke       # tiny random model on CPU, to test the plumbing only
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import torch  # noqa: E402
+
+from bench.driver import WallClock, replay, warmup_fixture  # noqa: E402
+from bench.metrics import summarize  # noqa: E402
+from dotc.oracle import oracle_for_fixture  # noqa: E402
+from submission import make_engine  # noqa: E402
+
+TARGET = "Qwen/Qwen2.5-1.5B"
+TARGET_REVISION = "8faed761d45a263340a0528343f099c05c9a4323"
+VARIANTS = ("baseline", "optimized", "ablation")
+
+
+def load_target(device):
+    from transformers import AutoTokenizer, Qwen2ForCausalLM
+    model = Qwen2ForCausalLM.from_pretrained(TARGET, revision=TARGET_REVISION, dtype=torch.float16,
+                                             attn_implementation="sdpa").to(device).eval()
+    tok = AutoTokenizer.from_pretrained(TARGET, revision=TARGET_REVISION)
+    return model, tok.eos_token_id
+
+
+def one_replay(ctx, variant, fixture, trace=False):
+    if ctx.device.startswith("cuda"):
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
+    eng = make_engine(ctx, variant)
+    eng.trace_on = trace
+    run = replay(fixture, eng, WallClock())
+    peak = torch.cuda.max_memory_allocated() / 2 ** 20 if ctx.device.startswith("cuda") else 0.0
+    return run, eng, peak
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--inputs", default="public-inputs.json")
+    ap.add_argument("--out", default="results/practice.json")
+    ap.add_argument("--trials", type=int, default=3)
+    ap.add_argument("--cpu-smoke", action="store_true")
+    args = ap.parse_args()
+
+    if args.cpu_smoke:
+        from bench.traces import synthetic_public
+        from tests.helpers import tiny_qwen
+        model, eos, device = tiny_qwen(torch.float32, vocab=50000), 0, "cpu"
+        burst, pressure = synthetic_public()
+        for r in burst + pressure:      # keep the smoke test quick on CPU
+            r["output_tokens"] = min(r["output_tokens"], 6)
+    else:
+        assert torch.cuda.is_available(), "run on a Colab T4 (Runtime > Change runtime type > T4 GPU)"
+        device = "cuda"
+        model, eos = load_target(device)
+        data = json.loads(Path(args.inputs).read_text())
+        burst, pressure = data["burst"], data["pressure"]
+
+    ctx = SimpleNamespace(target=model, device=device, eos_id=eos, max_active=8)
+    env = dict(gpu=torch.cuda.get_device_name(0) if device == "cuda" else "cpu (smoke test)",
+               torch=torch.__version__, transformers=__import__("transformers").__version__,
+               target_revision=TARGET_REVISION)
+    result = dict(environment=env, workloads={}, oracle={}, summary={}, counters={}, decision_trace={},
+                  timing_samples={})
+
+    for fam, fixture in (("burst", burst), ("pressure", pressure)):
+        t = time.time()
+        oracle = oracle_for_fixture(model, device, fixture)
+        result["oracle"][fam] = oracle
+        print(f"[{fam}] oracle computed in {time.time() - t:.1f}s", flush=True)
+        result["workloads"][fam] = {}
+        result["summary"][fam] = {}
+        result["counters"][fam] = {}
+        for variant in VARIANTS:
+            replay(warmup_fixture(), make_engine(ctx, variant), WallClock())        # warmup, untimed
+            trials, sums = [], []
+            for i in range(args.trials):
+                run, eng, peak = one_replay(ctx, variant, fixture, trace=(variant == "optimized" and i == 0))
+                trials.append(dict(peak_allocated_mib=round(peak, 1), token_ids=run["token_ids"],
+                                   scheduled_arrival_ms=run["scheduled_arrival_ms"], commit_ms=run["commit_ms"]))
+                s = summarize(run, oracle, fam)
+                s["peak_allocated_mib"] = round(peak, 1)
+                sums.append(s)
+                if variant == "optimized" and i == 0:
+                    result["decision_trace"][fam] = eng.trace
+                    result["timing_samples"][fam] = eng.ex.timing_log
+                result["counters"][fam].setdefault(variant, []).append(dict(eng.counters))
+                print(f"[{fam}] {variant:9s} trial {i + 1}: " +
+                      ", ".join(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}" for k, v in s.items()),
+                      flush=True)
+            result["workloads"][fam][variant] = dict(trials=trials)
+            med = {k: statistics.median(x[k] for x in sums) for k in sums[0]}
+            med["min_exact_fraction"] = min(x["exact_fraction"] for x in sums)
+            result["summary"][fam][variant] = med
+
+    # timing calibration for the simulator / report
+    allt = [x for v in result["timing_samples"].values() for x in v]
+    dec = [x[3] for x in allt if x[0] == "decode"]
+    chk = [x[3] for x in allt if x[0] == "chunk" and x[1] == 128]
+    result["calibration"] = dict(decode_ms_median=statistics.median(dec) if dec else None,
+                                 chunk128_ms_median=statistics.median(chk) if chk else None)
+
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=1))
+    print("\n=== medians over trials ===")
+    for fam, by in result["summary"].items():
+        for v, s in by.items():
+            line = f"{fam:8s} {v:9s} exact(min) {s['min_exact_fraction']:.3f}  p95 TTFT {s['p95_ttft_ms']:8.1f} ms"
+            if fam == "pressure":
+                line += f"  p95 worst gap {s['p95_worst_gap_ms']:7.1f} ms"
+            line += f"  makespan {s['makespan_ms']:8.1f} ms  peak {s['peak_allocated_mib']:.0f} MiB"
+            print(line)
+    print("calibration:", result["calibration"])
+    print("wrote", args.out)
+
+
+if __name__ == "__main__":
+    main()

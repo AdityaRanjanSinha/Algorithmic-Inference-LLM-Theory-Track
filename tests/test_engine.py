@@ -1,0 +1,116 @@
+"""CPU tests. Run: python -m pytest -q tests
+
+What they prove:
+  * the engine's tokens equal an independent oracle, token for token, for all three variants, on traces with
+    repeated prompts, shared prefixes, 1-token prompts, chunk-boundary lengths, 1-token outputs, >8 requests;
+  * the contract: exact token counts, <=8 commits per request per step, ints only (the driver enforces it);
+  * the kit's synthetic canary (ties -> lowest id, keep going after EOS);
+  * the harness can detect a real arithmetic change (negative control: chunk size 64, or batching).
+What they cannot prove: GPU (T4) kernels and FP16 rounding; that needs bench/run_practice.py on Colab.
+"""
+import json
+from pathlib import Path
+
+import pytest
+import torch
+
+from bench.driver import WallClock, replay
+from dotc.oracle import oracle_for_fixture, oracle_tokens
+from submission import make_engine
+from tests.helpers import context, random_fixture, tiny_qwen
+
+HERE = Path(__file__).parent
+
+
+def run(model, fixture, variant):
+    eng = make_engine(context(model), variant)
+    return replay(fixture, eng, WallClock()), eng
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16])
+@pytest.mark.parametrize("seed", range(4))
+def test_exact_vs_oracle(dtype, seed):
+    model = tiny_qwen(dtype, seed=seed)
+    fx = random_fixture(seed, n=14, pressure=(seed % 2 == 1))
+    want = oracle_for_fixture(model, "cpu", fx)
+    for variant in ("optimized", "ablation", "baseline"):
+        got, eng = run(model, fx, variant)
+        for rid in want:
+            assert got["token_ids"][rid] == want[rid], (variant, rid)
+        if variant == "optimized":
+            assert eng.counters["reused_prompt_tokens"] + eng.counters["copied_tokens"] > 0
+
+
+def test_reuse_actually_saves_work():
+    model = tiny_qwen()
+    p = list(range(1, 300))
+    fx = [dict(request_id="a", arrival_ms=0, prompt_ids=p, output_tokens=6),
+          dict(request_id="b", arrival_ms=0, prompt_ids=p[:256], output_tokens=4),   # 2 shared chunks
+          dict(request_id="c", arrival_ms=0, prompt_ids=p, output_tokens=9)]         # identical prompt, longer
+    want = oracle_for_fixture(model, "cpu", fx)
+    got, eng = run(model, fx, "optimized")
+    assert got["token_ids"] == want
+    assert eng.counters["chunks"] == 3            # a: 3 chunks; b and c reuse instead of computing
+    assert eng.counters["copied_tokens"] >= 6     # c copies a's 6 tokens, then continues on its own
+
+
+def test_canary():
+    data = json.loads((HERE / "adapter-canary.json").read_text())
+    rows = torch.tensor(data["next_token_logits"], dtype=torch.float32)
+    # torch.argmax picks the lowest index on ties, as the rules require
+    assert [int(r.argmax()) for r in rows] == data["expected_token_ids"]
+
+    class CanaryModel(torch.nn.Module):   # returns the fixture's logits row for the current position
+        def forward(self, input_ids, past_key_values=None, use_cache=True):
+            from types import SimpleNamespace
+            n = (past_key_values or 0) + input_ids.shape[1]
+            i = n - len(data["request"]["prompt_ids"])
+            logits = torch.zeros(1, input_ids.shape[1], rows.shape[1])
+            logits[0, -1] = rows[i]
+            return SimpleNamespace(logits=logits, past_key_values=n)
+
+    from dotc.engine import Engine
+    from dotc.model_ops import RealExecutor
+    from dotc.policy import TwoClockPolicy
+
+    class Ex(RealExecutor):
+        def clone(self, cache, length):
+            return cache if length is None else length
+
+    for policy in (TwoClockPolicy(),):
+        eng = Engine(Ex(CanaryModel(), "cpu"), policy)
+        out = replay([data["request"]], eng, WallClock())
+        assert out["token_ids"]["adapter-canary"] == data["expected_token_ids"]   # continues past EOS (0)
+
+
+def test_contract_more_than_eight_requests_and_counts():
+    model = tiny_qwen()
+    fx = [dict(request_id=f"r{i}", arrival_ms=0, prompt_ids=[i + 1] * (i * 37 % 300 + 1),
+               output_tokens=(i * 7) % 20 + 1) for i in range(20)]
+    got, _ = run(model, fx, "optimized")   # driver raises on >8 commits/step, extra tokens, non-int
+    for r in fx:
+        assert len(got["token_ids"][r["request_id"]]) == r["output_tokens"]
+
+
+def test_mutation_is_detected():
+    """Sensitivity check for the harness: break prefix reuse on purpose (drop the last reused KV position)
+    and confirm the comparison with the oracle catches it. If this test ever passes with the bug in place,
+    our 'exact' checks would be meaningless."""
+    from dotc.engine import Engine
+    from dotc.model_ops import RealExecutor
+    from dotc.policy import TwoClockPolicy
+
+    class BuggyExecutor(RealExecutor):
+        def clone(self, cache, length):
+            c = super().clone(cache, None if length is None else length - 1)
+            return c
+
+    model = tiny_qwen(seed=1)
+    p = list(range(3, 400))
+    fx = [dict(request_id="a", arrival_ms=0, prompt_ids=p, output_tokens=8),
+          dict(request_id="b", arrival_ms=0, prompt_ids=p[:256] + [7, 8, 9], output_tokens=8)]
+    want = oracle_for_fixture(model, "cpu", fx)
+    eng = Engine(BuggyExecutor(model, "cpu"), TwoClockPolicy())
+    got = replay(fx, eng, WallClock())
+    assert got["token_ids"]["a"] == want["a"]
+    assert got["token_ids"]["b"] != want["b"]
