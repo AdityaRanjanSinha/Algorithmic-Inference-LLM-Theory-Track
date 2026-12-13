@@ -1,0 +1,71 @@
+{
+ "gpu": "Tesla T4",
+ "gemm": [
+  {
+   "layer": "q_proj/o_proj",
+   "rows": 8,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.0009765625
+  },
+  {
+   "layer": "q_proj/o_proj",
+   "rows": 128,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.001953125
+  },
+  {
+   "layer": "k_proj/v_proj",
+   "rows": 8,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.0009765625
+  },
+  {
+   "layer": "k_proj/v_proj",
+   "rows": 128,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.0009765625
+  },
+  {
+   "layer": "gate/up",
+   "rows": 8,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.0009765625
+  },
+  {
+   "layer": "gate/up",
+   "rows": 128,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.0009765625
+  },
+  {
+   "layer": "down",
+   "rows": 8,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.00390625
+  },
+  {
+   "layer": "down",
+   "rows": 128,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.00390625
+  },
+  {
+   "layer": "lm_head",
+   "rows": 8,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.001953125
+  },
+  {
+   "layer": "lm_head",
+   "rows": 128,
+   "bitwise_equal": false,
+   "max_abs_diff": 0.001953125
+  }
+ ],
+ "end_to_end": {
+  "requests": 8,
+  "differing": 0,
+  "details": [],
+  "note": "batched = whole prompt in one padded forward, then batched decode"
+ }
+}

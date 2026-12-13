@@ -30,6 +30,23 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 | Pressure p95 TTFT | 9.45 s | 9.28 s | 8.29 s |
 | Pressure makespan | 10.61 s | 10.43 s | 10.44 s |
 
+### First T4 run (13 Dec 2026, Tesla T4, torch 2.12.0+cu126, transformers 5.15.1), medians of 3
+| Public trace | Baseline | Ablation | Optimized |
+|---|---|---|---|
+| exact fraction (min of 3) | 1.000 | 1.000 | 1.000 |
+| Burst p95 TTFT | 7,881 ms | 7,014 ms | 4,901 ms |
+| Burst makespan | 11,119 ms | 9,555 ms | 9,657 ms |
+| Pressure p95 worst gap | 409.7 ms | 399.0 ms | 297.2 ms |
+| Pressure p95 TTFT | 12,107 ms | 11,858 ms | 9,824 ms |
+| Pressure makespan | 13,505 ms | 13,256 ms | 13,194 ms |
+| Peak allocated MiB (burst / pressure) | 3,075 / 3,106 | 3,157 / 3,372 | 3,156 / 3,370 |
+
+- Points this implies on the public pair: Burst 20 x 7881/(2 x 4901) = 16.1; Pressure 20 x 409.7/(2 x 297.2) = 13.8; all guards pass.
+- Calibration: decode 34.5 ms, 128-token chunk 33.7 ms. On the T4 a 128-token chunk costs about the same as a 1-token decode: the forward pass is dominated by CPU/launch overhead, not GPU math.
+- That exposed a bug: with decode > chunk, a step whose only work was a "junior" decode never fit the budget, so the engine spun through ~3,200 empty steps on Burst (counter `steps`, vs 81 on Pressure). Fixed in commit after b0b45c4 (a step that has run nothing always runs one decode). Re-run notebook cell 6 to get final numbers from the fixed code.
+- Batch probe: no linear layer was bitwise equal between 1 row and a row inside 8 or 128 rows; yet a batched greedy run of 8 public prompts x 24 tokens matched the oracle on all 8. So batching changes the arithmetic (not exact by construction) but flips are rare on this text: a measured risk, which is why we kept one request per forward.
+- Baseline worst gap varied 378-428 ms across trials: real T4 timing noise, which the simulator does not model.
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**

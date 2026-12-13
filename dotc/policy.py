@@ -107,6 +107,7 @@ class TwoClockPolicy:
         chunk_ms = eng.est_cost("prefill", probe) if probe else eng.ex.est_chunk_ms(128, 0)
         G = max(self.gap_floor_ms, round_ms + self.chunk_allowance * chunk_ms)
         t_step = eng.ex.now()
+        work_at_start = eng.counters["decodes"] + eng.counters["chunks"]
         self.last = dict(step=eng.step_no, budget_ms=round(G, 1), protected=[r.rid for r in protected],
                          round_ms=round(round_ms, 1), chunk_ms=round(chunk_ms, 1))
 
@@ -164,9 +165,11 @@ class TwoClockPolicy:
                 if not fits(eng.est_cost("decode", r)):
                     break
                 yield "decode", r, "slot clock: finish shortest-remaining to free a slot"
-        # 5. juniors within budget
+        # 5. juniors within budget (if the step has run no forward pass yet, always run one, so a step
+        #    never idles when a decode costs more than the budget, as on the T4 where decode > chunk)
         for r in sorted(juniors(), key=lambda r: r.last_commit_ms):
             if r.decoding and eng.can_commit(r):
-                if not fits(eng.est_cost("decode", r)):
+                idle = eng.counters["decodes"] + eng.counters["chunks"] == work_at_start
+                if not idle and not fits(eng.est_cost("decode", r)):
                     break
                 yield "decode", r, "junior within budget"

@@ -1,0 +1,19 @@
+cost model: decode 35.7 ms, 128-chunk 33.7 ms
+
+== public practice pair (points per trace out of 20, raw metrics) ==
+baseline (reference)                 burst p95TTFT    7612 ms (10.0 pts) mk  10933 | pressure gap   289 ms (10.0 pts) TTFT  11536 mk  12956 
+ablation = baseline policy + reuse   burst p95TTFT    6628 ms (11.5 pts) mk   9011 | pressure gap   289 ms (10.0 pts) TTFT  11402 mk  12823 
+optimized = two-clock + reuse        burst p95TTFT    6110 ms (12.5 pts) mk   9028 | pressure gap   212 ms (13.6 pts) TTFT   9544 mk  12828 
+two-clock, no reuse                  burst p95TTFT    6701 ms (11.4 pts) mk  10951 | pressure gap   215 ms (13.4 pts) TTFT   9752 mk  12962 
+two-clock, no seniority              burst p95TTFT    5983 ms (12.7 pts) mk   9009 | pressure gap   359 ms ( 8.0 pts) TTFT   9801 mk  12820 
+two-clock, no slot clock             burst p95TTFT    4950 ms (15.4 pts) mk   9015 | pressure gap   212 ms (13.6 pts) TTFT  10072 mk  12830 
+two-clock, 2 chunks budget           burst p95TTFT    4848 ms (15.7 pts) mk   9020 | pressure gap   247 ms (11.7 pts) TTFT   9162 mk  12822 
+
+== 60 random burst + 60 random pressure traces in the official envelope ==
+baseline (reference)                 burst 10.00/20  pressure 10.00/20  total 20.00/40  guard/exact failures: 0 
+ablation = baseline policy + reuse   burst 11.55/20  pressure 10.31/20  total 21.86/40  guard/exact failures: 0 
+optimized = two-clock + reuse        burst 15.14/20  pressure 11.53/20  total 26.67/40  guard/exact failures: 0 
+two-clock, no reuse                  burst 13.70/20  pressure 11.06/20  total 24.76/40  guard/exact failures: 0 
+two-clock, no seniority              burst 13.58/20  pressure  8.57/20  total 22.15/40  guard/exact failures: 0 
+two-clock, no slot clock             burst 14.51/20  pressure 11.74/20  total 26.25/40  guard/exact failures: 0 
+two-clock, 2 chunks budget           burst 15.89/20  pressure  9.92/20  total 25.81/40  guard/exact failures: 0 
