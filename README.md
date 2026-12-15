@@ -38,6 +38,7 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 | `bench/live_check.py` | Prints timestamps and scheduler decisions for a mini-trace or a judge-supplied trace |
 | `tools/check_graphs.py` | T4 check: graph self-check, decode/chunk timings with and without graphs, 6 public requests vs the oracle |
 | `bench/tune.py` | Grid search of the scheduler's settings on the simulator under three T4 cost models |
+| `tools/probe_exactness.py` | Large T4 probe: batched decode and speculative verification vs the oracle on 192 prompts, with near-tie margins |
 | `tools/probe_batch_invariance.py` | T4 probe: is batching bitwise exact? (why we do not batch) |
 | `tests/` | CPU tests: exactness vs the oracle, reuse, contract, canary, mutation test |
 | `docs/EXPLAINED.md` | Everything explained from first principles (start here) |
