@@ -19,6 +19,8 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 1. **Two-clock scheduler** (`dotc/policy.py`, `TwoClockPolicy`, the mechanism the ablation switches off). Each step decodes every *protected* stream once (streams that were already running before the current newcomers arrived), then spends a time budget G = (protected decode round + one chunk) on prefill for the oldest newcomer, on finishing the request closest to completion when the queue is full (frees a slot), and on the remaining streams. A starvation guard keeps every stream moving.
 2. **Exact prefix reuse** (`dotc/engine.py`). The KV cache of a prompt's first 128·k tokens, and the first token of a whole prompt, are stored when computed. A later request with the same 128-aligned prefix copies the KV instead of recomputing it; a request with an identical prompt copies the earlier request's output tokens (greedy decoding is deterministic) and continues from its cache if it needs more.
 
+3. **Piecewise CUDA graphs** (`dotc/graphs.py`, on for `optimized` and `ablation`, off for `baseline`). On the T4 a forward pass is mostly CPU time launching ~500 small GPU kernels. The graphs replay the same kernels with one launch per layer segment. Attention is left outside the graphs and runs exactly as transformers runs it, on the exact-length cache, so the arithmetic is unchanged. When the engine starts it compares graph and plain outputs bit for bit (prefill chunks and decodes); any difference switches graphs off. `DOTC_GRAPHS=0` switches them off by hand.
+
 ## Files
 
 | Path | What it is |
@@ -26,12 +28,15 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 | `submission.py` | Judge adapter: `make_engine(context, variant)`; `optimized` = two-clock + reuse, `ablation` = baseline policy + reuse |
 | `dotc/engine.py` | Request bookkeeping, admission (FIFO, max 8), 8-commits rule, prefix and identical-prompt reuse, decision trace |
 | `dotc/policy.py` | `BaselinePolicy` (reference) and `TwoClockPolicy` (ours) |
-| `dotc/model_ops.py` | The only code that calls the model; online timing estimates |
+| `dotc/model_ops.py` | The only code that calls the model; online timing estimates; turns CUDA graphs on only if they pass a bitwise self-check |
+| `dotc/graphs.py` | Piecewise CUDA graphs: everything except attention is replayed from captured graphs; attention runs normally on the exact-length cache |
 | `dotc/oracle.py` | Independent reference: each request alone, 128-token chunks, greedy |
 | `dotc/sim.py`, `bench/simulate.py` | Cost-model simulator that runs the same engine and policy code on a virtual clock |
 | `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |
 | `bench/run_practice.py` | The reproduction command |
 | `bench/live_check.py` | Prints timestamps and scheduler decisions for a mini-trace or a judge-supplied trace |
+| `tools/check_graphs.py` | T4 check: graph self-check, decode/chunk timings with and without graphs, 6 public requests vs the oracle |
+| `bench/tune.py` | Grid search of the scheduler's settings on the simulator under three T4 cost models |
 | `tools/probe_batch_invariance.py` | T4 probe: is batching bitwise exact? (why we do not batch) |
 | `tests/` | CPU tests: exactness vs the oracle, reuse, contract, canary, mutation test |
 | `docs/EXPLAINED.md` | Everything explained from first principles (start here) |
@@ -40,7 +45,7 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 ## Tests (CPU, no GPU needed)
 
 ```bash
-pip install pytest && python -m pytest -q tests      # 12 tests, ~10 s
+pip install pytest && python -m pytest -q tests      # 15 tests, ~15 s
 python -m tests.stress_cpu --n 30                    # 1,449 request outputs vs the oracle, ~1 min
 python -m bench.simulate --n 60                      # policy comparison on public + 120 random traces
 ```

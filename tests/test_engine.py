@@ -114,3 +114,32 @@ def test_mutation_is_detected():
     got = replay(fx, eng, WallClock())
     assert got["token_ids"]["a"] == want["a"]
     assert got["token_ids"]["b"] != want["b"]
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16])
+def test_segmented_forward_engine_exact(dtype):
+    """The CUDA-graph code path, run eagerly on CPU: same tokens as the independent oracle, end to end."""
+    from dotc.engine import Engine
+    from dotc.model_ops import RealExecutor
+    from dotc.policy import TwoClockPolicy
+    model = tiny_qwen(dtype, seed=4, vocab=3000, hidden=256, layers=3, heads=8, kv=2, inter=512)
+    fx = random_fixture(11, vocab=3000, n=14, max_prompt=400, max_out=10, pressure=True)
+    want = oracle_for_fixture(model, "cpu", fx)
+    ex = RealExecutor(model, "cpu", graphs=True)
+    assert ex.graph_status["decode"] and ex.graph_status["chunk"]
+    got = replay(fx, Engine(ex, TwoClockPolicy()), WallClock())
+    assert got["token_ids"] == want
+
+
+def test_self_check_catches_a_difference():
+    """The startup self-check must fail if the segmented forward is not identical (here: final norm skipped)."""
+    from dotc.graphs import SegmentedForward, self_check
+    model = tiny_qwen(seed=2)
+    seg = SegmentedForward(model, 1, "cpu", capture=False)
+    real_norm = seg.core.norm
+    seg.core = type("C", (), {})()
+    for name in ("embed_tokens", "rotary_emb", "layers"):
+        setattr(seg.core, name, getattr(model.model, name))
+    seg.core.norm = lambda h: h                     # the bug
+    assert self_check(model, "cpu", seg, None)["decode"] is False
+    assert real_norm is model.model.norm

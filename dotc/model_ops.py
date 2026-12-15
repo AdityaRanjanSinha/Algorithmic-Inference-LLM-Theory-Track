@@ -17,8 +17,12 @@ from __future__ import annotations
 
 import time
 
+import os
+
 import torch
 from transformers import DynamicCache
+
+from .graphs import SegmentedForward, self_check
 
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
@@ -26,15 +30,44 @@ from transformers import DynamicCache
 _PRIOR = {"decode": 25.0, "chunk": 45.0}
 
 
+# Piecewise-graph forwards are built once per model and device (capturing takes a few seconds, done during the
+# warmup engine), then shared by every engine in the worker. Like compiled code, they hold no request state.
+def get_graphs(model, device, capture):
+    _GRAPHS = model.__dict__.setdefault("_dotc_graphs", {})    # stored on the model object itself
+    key = (str(device), bool(capture))
+    if key not in _GRAPHS:
+        try:
+            seg1 = SegmentedForward(model, 1, device, capture)
+            seg128 = SegmentedForward(model, 128, device, capture)
+            status = self_check(model, device, seg1, seg128)
+        except Exception as e:                      # any failure: fall back to the plain forward
+            seg1 = seg128 = None
+            status = {"decode": False, "chunk": False, "error": repr(e)[:300]}
+        _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
+                            seg128=seg128 if status.get("chunk") else None,
+                            status=dict(status, captured=bool(capture)))
+    return _GRAPHS[key]
+
+
 def _ctx(cache):
     return cache.get_seq_length() if hasattr(cache, "get_seq_length") else -1
 
 
 class RealExecutor:
-    def __init__(self, model, device: str):
+    def __init__(self, model, device: str, graphs=None):
+        """graphs: None = auto (piecewise CUDA graphs on a GPU, unless DOTC_GRAPHS=0), True = use the segmented
+        forward even on CPU (eagerly, for tests), False = plain transformers forward."""
         self.model = model
         self.device = device
         self.cuda = str(device).startswith("cuda")
+        if graphs is None:
+            graphs = self.cuda and os.environ.get("DOTC_GRAPHS", "1") != "0"
+        self.seg1 = self.seg128 = None
+        self.graph_status = {"enabled": False}
+        if graphs:
+            gr = get_graphs(model, device, capture=self.cuda)
+            self.seg1, self.seg128 = gr["seg1"], gr["seg128"]
+            self.graph_status = dict(gr["status"], enabled=True)
         self.t0 = time.perf_counter()
         # online cost estimates (ms), exponential moving averages; seeded with rough T4 guesses
         self._dec_ema = _PRIOR["decode"]
@@ -61,28 +94,42 @@ class RealExecutor:
     @torch.inference_mode()
     def prefill(self, cache, ids):
         t = self.now()
-        x = torch.tensor([ids], dtype=torch.long, device=self.device)
-        out = self.model(input_ids=x, past_key_values=cache, use_cache=True)
-        tok = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)          # shape [1, 1]
+        if self.seg128 is not None and len(ids) == 128:
+            if cache is None:
+                cache = DynamicCache(config=self.model.config)     # what the model creates itself
+            tok, _ = self.seg128.run(cache, ids, cache.get_seq_length())
+            tok = tok.clone()                                      # the graph's buffer is reused next call
+            out_cache = cache
+        else:
+            x = torch.tensor([ids], dtype=torch.long, device=self.device)
+            out = self.model(input_ids=x, past_key_values=cache, use_cache=True)
+            tok = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)          # shape [1, 1]
+            out_cache = out.past_key_values
         self._sync()
         ms = self.now() - t
         if len(ids) == 128:
             self._chunk_ema += self.alpha * (ms - self._chunk_ema)
             _PRIOR["chunk"] = self._chunk_ema
-        self.timing_log.append(("chunk", len(ids), _ctx(out.past_key_values), round(ms, 3)))
-        return out.past_key_values, tok
+        self.timing_log.append(("chunk", len(ids), _ctx(out_cache), round(ms, 3)))
+        return out_cache, tok
 
     @torch.inference_mode()
     def decode(self, cache, tok):
         t = self.now()
-        out = self.model(input_ids=tok, past_key_values=cache, use_cache=True)
-        nxt = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)
+        if self.seg1 is not None:
+            nxt, _ = self.seg1.run(cache, tok, cache.get_seq_length())
+            nxt = nxt.clone()
+            out_cache = cache
+        else:
+            out = self.model(input_ids=tok, past_key_values=cache, use_cache=True)
+            nxt = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)
+            out_cache = out.past_key_values
         self._sync()
         ms = self.now() - t
         self._dec_ema += self.alpha * (ms - self._dec_ema)
         _PRIOR["decode"] = self._dec_ema
-        self.timing_log.append(("decode", 1, _ctx(out.past_key_values), round(ms, 3)))
-        return out.past_key_values, nxt
+        self.timing_log.append(("decode", 1, _ctx(out_cache), round(ms, 3)))
+        return out_cache, nxt
 
     def to_host(self, h) -> int:
         return int(h.item())

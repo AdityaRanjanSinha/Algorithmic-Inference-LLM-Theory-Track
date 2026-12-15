@@ -20,6 +20,7 @@
 10. How I tested it without a GPU
 11. The T4 runs, the bug, and the Colab mistake
 12. Results, and what they mean
+12b. Round 3: CUDA graphs and re-tuning
 13. Interview practice
 14. Glossary
 
@@ -140,7 +141,7 @@ What I gave up, and why, so you can say it in an interview:
 | Batching (8 decodes in one pass) | 8 rows cost about the same as 1 | Different shape → different rounding (we later measured this on the T4, Section 11) |
 | Other chunk sizes | Smoother pauses | Different shape → different rounding |
 | Speculative decoding (small 0.5B model guesses, big model checks several tokens at once) | Fewer big-model passes | Checking k tokens at once is a different shape from k single passes |
-| CUDA graphs / `torch.compile` | Less CPU overhead | May choose or fuse different GPU kernels |
+| `torch.compile`, whole-model CUDA graphs | Less CPU overhead | May choose or fuse different GPU kernels. (Round 3 adds a careful *piecewise* version that keeps attention untouched and proves itself bit for bit; see Section 12b.) |
 
 ---
 
@@ -356,6 +357,7 @@ Meaning: batching does change the arithmetic (so it is not exact by construction
 ---
 
 ## 12. Results, and what they mean
+12b. Round 3: CUDA graphs and re-tuning
 
 Final run, fixed code, Colab T4, medians of 3 (file `results/practice.json`):
 
@@ -384,6 +386,36 @@ How to read it:
 2. **Prefix reuse only helps when prompts repeat.** On all-different prompts, the gain is the scheduler's alone.
 3. **The oracle's exact call style is inferred** (default arguments, all-position logits). Every run matched our oracle on the T4; if the official Qwen canary ever disagrees, `dotc/model_ops.py` is the one place to change.
 4. **Hidden traces differ** from the public ones. The 120 random traces in the simulator are my evidence that the gains are not tuned to the public pair.
+
+---
+
+## 12b. Round 3: CUDA graphs and re-tuning (15 Dec)
+
+**What the T4 told us.** One decode (1 token) took 33.9 ms and one 128-token chunk took 33.4 ms. If the GPU's arithmetic were the bottleneck, 128 tokens would cost far more than 1. So most of the 33 ms is the *CPU* telling the GPU what to do: Python walks 28 layers, and each layer launches about 18 small GPU kernels (matrix multiply, add, normalise...). That is roughly 500 launches per token, each costing tens of microseconds of CPU time.
+
+**What a CUDA graph is.** Record the list of kernel launches once ("capture"), then replay the whole list with one command. Same kernels, same inputs, same order, so the same numbers, but the CPU cost is gone.
+
+```
+plain:   CPU: launch, launch, launch, ... (x500)      GPU: waits between them
+graph:   CPU: replay(segment) (x29)                   GPU: runs back to back
+```
+
+**Why "piecewise".** A graph needs every tensor to keep the same shape and memory address every replay. The KV cache grows by one row each step, so attention (which reads the cache) cannot live inside a graph without a fixed-size cache, and a fixed-size cache could change which attention kernel PyTorch picks, which could change the rounding (Section 2.3). So I cut each layer at attention:
+
+```
+[embed + layer0 part 1] -> attention 0 -> [layer0 part 2 + layer1 part 1] -> attention 1 -> ... -> [last part + norm + lm_head + argmax]
+   graph                   normal code      graph                              normal code         graph
+```
+
+The graphs hold everything except attention (projections, MLP, norms, the final argmax). Attention runs exactly as transformers runs it, on the same growing cache. 29 graphs for 1-token decodes and 29 for 128-token chunks.
+
+**How I know it is exact.** It is not exact by assumption, so the engine checks: when it starts, it runs prompts of 128, 256 and 300 tokens chunk by chunk, plus 4 decodes each, both ways, and compares every logit and every cache entry bit for bit. If anything differs, graphs are switched off for that shape and the engine uses the plain path (slower, never wrong). On CPU the segmented forward matched transformers bit for bit in fp32 and bf16, a test plants a deliberate difference to prove the check catches it, and the stress test went 1,932/1,932 exact. The T4 check (notebook step 5b) is the real proof.
+
+**Item 2, "cut Python overhead".** The graphs are the overhead cut: they remove the per-layer Python and kernel launches. I also considered a preallocated KV cache and rejected it: same strides problem as above, it risks the rounding. The scheduler's own Python costs about 15 µs per step, nothing next to 33 ms.
+
+**Item 3, re-tuning.** `bench/tune.py` tried 36 settings of the scheduler on 120 random traces under three cost models (T4 without graphs, and two guesses for T4 with graphs). One change helped under all three: a stream that is running alone may wait 1.5 decode-times instead of 1.0 before the starvation guard forces its decode (`junior_alone_factor`), which lets prefill chunks for newcomers land sooner. Mean score went from 26.16 to 26.57 of 40.
+
+**Interview line:** "The calibration showed the T4 was launch-bound, so I used CUDA graphs but kept attention outside them so the arithmetic could not change, and made the engine prove bitwise equality at start-up before trusting them."
 
 ---
 

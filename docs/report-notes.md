@@ -30,7 +30,7 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 | Pressure p95 TTFT | 9.45 s | 9.28 s | 8.29 s |
 | Pressure makespan | 10.61 s | 10.43 s | 10.44 s |
 
-### Final T4 run, fixed code (commit e1a36cb), medians of 3: this is results/practice.json
+### Final T4 run without CUDA graphs (commit e1a36cb), medians of 3: results/t4_before_graphs/practice.json
 | Public trace | Baseline | Ablation | Optimized |
 |---|---|---|---|
 | exact fraction (min of 3) | 1.000 | 1.000 | 1.000 |
@@ -61,6 +61,14 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 - That exposed a bug: with decode > chunk, a step whose only work was a "junior" decode never fit the budget, so the engine spun through ~3,200 empty steps on Burst (counter `steps`, vs 81 on Pressure). Fixed in commit after b0b45c4 (a step that has run nothing always runs one decode). Re-run notebook cell 6 to get final numbers from the fixed code.
 - Batch probe: no linear layer was bitwise equal between 1 row and a row inside 8 or 128 rows; yet a batched greedy run of 8 public prompts x 24 tokens matched the oracle on all 8. So batching changes the arithmetic (not exact by construction) but flips are rare on this text: a measured risk, which is why we kept one request per forward.
 - Baseline worst gap varied 378-428 ms across trials: real T4 timing noise, which the simulator does not model.
+
+### Round 3 (15 Dec): CUDA graphs, less overhead, re-tuning [T4 pending]
+- Why: the T4 calibration showed decode (33.9 ms) ≈ 128-token chunk (33.4 ms), so the forward is CPU/launch-bound, not GPU-bound. Removing launch overhead is the biggest lever left that keeps the arithmetic identical.
+- Design: the forward is cut at attention. Graph segments: (embed + rotary + layer-0 pre-attention), then (post-attention of layer i−1 + pre-attention of layer i) for each layer, then (post-attention + final norm + lm_head + argmax): 29 graphs per shape, two shapes (1 token, 128 tokens). Attention itself runs eagerly with transformers' own attention function on the normal DynamicCache, so cache lengths, strides and SDPA kernel choice are exactly the plain path's.
+- Safety: at start-up a self-check compares logits and caches bit for bit with plain transformers (prompts of 128, 256 and 300 tokens, chunk by chunk, plus 4 decodes each). Graphs are used only for the shapes that pass. CPU tests: segmented forward = transformers bitwise (fp32, bf16); a test plants a difference and checks the self-check catches it; stress run 1,932/1,932 request outputs exact including the graph path.
+- Rejected: a preallocated (static) KV cache. Attention over a slice of a big buffer has different strides and can make PyTorch pick a different SDPA kernel, i.e. different rounding. The remaining scheduler Python is ~15 µs per step, negligible next to 33 ms.
+- Re-tuning (`bench/tune.py`, 36 settings × 3 cost models: T4 eager measured, and two guesses for graph costs): the only change worth making was `junior_alone_factor` 1.0 → 1.5 (mean over 120 random traces 26.16 → 26.57 points, worst model 25.70 → 26.27, public pair 30.95 → 32.06).
+- Fill from the new run: `results/graph_check_log.txt` (self-check status, decode/chunk ms with and without graphs, ALL EXACT), the new `results/practice.json` (its `environment.cuda_graphs`), and the medians table.
 
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).

@@ -1,0 +1,193 @@
+"""Piecewise CUDA graphs for one Qwen2 forward pass, with exact (oracle-identical) arithmetic.
+
+Why: on the T4 one decode took ~34 ms and one 128-token chunk ~33 ms. The GPU maths for a decode is only a
+few ms; the rest is Python and ~500 separate kernel launches per forward. A CUDA graph records a sequence of
+kernel launches once and replays it with a single call, so the launch overhead disappears.
+
+Why "piecewise": a CUDA graph needs fixed shapes, but attention reads a KV cache whose length grows every
+token. Padding the cache to a fixed length would change the attention arithmetic (different kernel, longer
+sums) and could flip a token. So we cut the forward pass at attention:
+
+    segment 0      embedding + rotary angles + layer 0 up to its q, k, v           (graph)
+    attention 0    cache update (torch.cat) + scaled-dot-product attention          (eager, exact cache length)
+    segment 1      layer 0 after attention + layer 1 up to its q, k, v             (graph)
+    ...
+    segment 28     layer 27 after attention + final norm + lm_head + argmax        (graph)
+
+Every piece calls the very same transformers modules and functions, in the same order, on the same shapes as
+model(input_ids=..., past_key_values=cache) does, so the GPU runs the same kernels. Attention is called through
+transformers' own attention function with the mask transformers itself builds.
+
+Safety net: building a SegmentedForward on the GPU runs a self-check that compares its logits with the plain
+transformers forward, bit for bit, for prefill and decode at several cache lengths. If anything differs, the
+executor does not use graphs at all (see model_ops.py). On CPU there is no capture: the same segments run
+eagerly, which is how the tests check that the segmentation reproduces transformers exactly.
+"""
+from __future__ import annotations
+
+import torch
+from transformers import DynamicCache
+from transformers.masking_utils import create_causal_mask
+from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb, eager_attention_forward
+
+
+class SegmentedForward:
+    """One Qwen2 forward for a single request and a fixed number of new tokens n (1 for decode, 128 for a chunk)."""
+
+    def __init__(self, model, n: int, device: str, capture: bool):
+        self.model = model
+        self.n = n
+        self.device = device
+        self.capture = capture and str(device).startswith("cuda")
+        cfg = model.config
+        self.cfg = cfg
+        self.core = model.model
+        self.layers = list(self.core.layers[: cfg.num_hidden_layers])
+        self.L = len(self.layers)
+        self.attn_fn = ALL_ATTENTION_FUNCTIONS.get_interface(cfg._attn_implementation, eager_attention_forward)
+        heads = cfg.num_attention_heads
+        hd = getattr(cfg, "head_dim", None) or cfg.hidden_size // heads
+        dtype = next(model.parameters()).dtype
+        self.ids = torch.zeros(1, n, dtype=torch.long, device=device)
+        self.pos = torch.zeros(1, n, dtype=torch.long, device=device)
+        self.arange = torch.arange(n, dtype=torch.long, device=device)
+        self.attn_out = [torch.zeros(1, n, heads, hd, dtype=dtype, device=device) for _ in range(self.L)]
+        self.q = [None] * self.L
+        self.k = [None] * self.L
+        self.v = [None] * self.L
+        self.h = [None] * (self.L + 1)
+        self.graphs = None
+        if self.capture:
+            self._capture()
+
+    # ---------------------------------------------------------------- the pieces (same code as transformers)
+    def _pre_attention(self, i):
+        layer = self.layers[i]
+        attn = layer.self_attn
+        hidden = layer.input_layernorm(self.h[i])
+        input_shape = hidden.shape[:-1]
+        hidden_shape = (*input_shape, -1, attn.head_dim)
+        q = attn.q_proj(hidden).view(hidden_shape).transpose(1, 2)
+        k = attn.k_proj(hidden).view(hidden_shape).transpose(1, 2)
+        v = attn.v_proj(hidden).view(hidden_shape).transpose(1, 2)
+        self.q[i], self.k[i] = apply_rotary_pos_emb(q, k, self.cos, self.sin)
+        self.v[i] = v
+
+    def _post_attention(self, i):
+        layer = self.layers[i]
+        a = self.attn_out[i]
+        a = a.reshape(*a.shape[:2], -1).contiguous()
+        a = layer.self_attn.o_proj(a)
+        hidden = self.h[i] + a
+        residual = hidden
+        hidden = layer.post_attention_layernorm(hidden)
+        hidden = layer.mlp(hidden)
+        self.h[i + 1] = residual + hidden
+
+    def _segment(self, s):
+        if s == 0:
+            self.embeds = self.core.embed_tokens(self.ids)
+            self.h[0] = self.embeds
+            self.cos, self.sin = self.core.rotary_emb(self.embeds, self.pos)
+            self._pre_attention(0)
+        elif s < self.L:
+            self._post_attention(s - 1)
+            self._pre_attention(s)
+        else:
+            self._post_attention(self.L - 1)
+            hidden = self.core.norm(self.h[self.L])
+            self.logits = self.model.lm_head(hidden[:, slice(0, None), :])   # logits_to_keep=0, as the default
+            self.tok = self.logits[:, -1, :].argmax(dim=-1, keepdim=True)
+
+    def _attention(self, i, cache, mask):
+        layer = self.layers[i]
+        attn = layer.self_attn
+        k, v = cache.update(self.k[i], self.v[i], attn.layer_idx)
+        out, _ = self.attn_fn(attn, self.q[i], k, v, mask, dropout=0.0, scaling=attn.scaling,
+                              sliding_window=attn.sliding_window, position_ids=self.pos, use_cache=True)
+        self.attn_out[i].copy_(out)
+
+    # ---------------------------------------------------------------- capture and run
+    def _run_segment(self, s):
+        if self.graphs is not None:
+            self.graphs[s].replay()
+        else:
+            self._segment(s)
+
+    @torch.inference_mode()
+    def _capture(self):
+        side = torch.cuda.Stream()
+        side.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(side):
+            for _ in range(2):                       # warm up kernels and allocator outside the graph
+                for s in range(self.L + 1):
+                    self._segment(s)
+        torch.cuda.current_stream().wait_stream(side)
+        torch.cuda.synchronize()
+        graphs = []
+        for s in range(self.L + 1):
+            g = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(g):
+                self._segment(s)
+            graphs.append(g)
+        torch.cuda.synchronize()
+        self.graphs = graphs
+
+    @torch.inference_mode()
+    def run(self, cache, ids, start: int):
+        """Forward n new tokens `ids` ([1, n] device tensor or list) at positions start..start+n-1, updating
+        `cache` in place. Returns (argmax token [1,1], logits [1,n,V]); both are overwritten by the next run."""
+        if isinstance(ids, torch.Tensor):
+            self.ids.copy_(ids.view(1, self.n))
+        else:
+            self.ids.copy_(torch.tensor([ids], dtype=torch.long, device=self.device), non_blocking=True)
+        torch.add(self.arange, start, out=self.pos[0])
+        self._run_segment(0)
+        mask = create_causal_mask(config=self.cfg, inputs_embeds=self.embeds, attention_mask=None,
+                                  past_key_values=cache, position_ids=self.pos)
+        for i in range(self.L):
+            self._attention(i, cache, mask)
+            self._run_segment(i + 1)
+        return self.tok, self.logits
+
+
+@torch.inference_mode()
+def self_check(model, device, seg1: SegmentedForward | None, seg128: SegmentedForward | None, seed=0):
+    """Bitwise comparison with the plain transformers forward. Returns dict(decode=bool, chunk=bool)."""
+    vocab = model.config.vocab_size
+    g = torch.Generator().manual_seed(seed)
+    result = {"decode": seg1 is not None, "chunk": seg128 is not None}
+    for plen in (128, 256, 300):
+        prompt = torch.randint(1, vocab, (plen,), generator=g).tolist()
+        ref, mine = None, None
+        # prefill in 128-token chunks, both ways
+        for s in range(0, plen, 128):
+            piece = prompt[s:s + 128]
+            x = torch.tensor([piece], device=device)
+            out = model(input_ids=x, past_key_values=ref, use_cache=True)
+            ref = out.past_key_values
+            if len(piece) == 128 and seg128 is not None:
+                mine = mine if mine is not None else DynamicCache(config=model.config)
+                _, logits = seg128.run(mine, x, s)
+                if not torch.equal(logits, out.logits):
+                    result["chunk"] = False
+            else:
+                mine = model(input_ids=x, past_key_values=mine, use_cache=True).past_key_values
+        for li in range(len(ref.layers)):            # caches must agree too
+            if not (torch.equal(ref.layers[li].keys, mine.layers[li].keys)
+                    and torch.equal(ref.layers[li].values, mine.layers[li].values)):
+                result["chunk"] = False
+                break
+        tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
+        for _ in range(4):
+            out = model(input_ids=tok, past_key_values=ref, use_cache=True)
+            ref = out.past_key_values
+            if seg1 is not None:
+                _, logits = seg1.run(mine, tok, mine.get_seq_length())
+                if not torch.equal(logits, out.logits):
+                    result["decode"] = False
+            else:
+                mine = model(input_ids=tok, past_key_values=mine, use_cache=True).past_key_values
+            tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
+    return result

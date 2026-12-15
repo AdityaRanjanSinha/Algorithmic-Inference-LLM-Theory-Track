@@ -55,7 +55,7 @@ class TwoClockPolicy:
     admit_mid_step = True
 
     def __init__(self, chunk_allowance: float = 1.0, min_chunks: int = 1, slot_freeing: bool = True,
-                 seniority: bool = True, junior_factor: float = 6.0, junior_alone_factor: float = 1.0,
+                 seniority: bool = True, junior_factor: float = 6.0, junior_alone_factor: float = 1.5,
                  max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks

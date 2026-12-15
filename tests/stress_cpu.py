@@ -22,8 +22,15 @@ for seed in range(args.n):
     fx = random_fixture(100 + seed, vocab=3000, n=10 + seed % 14, max_prompt=768, max_out=24,
                         pressure=bool(seed % 3 == 0), spread_ms=300)
     want = oracle_for_fixture(model, "cpu", fx)
-    for v in ("optimized", "ablation", "baseline"):
-        got = replay(fx, make_engine(context(model), v), WallClock())
+    for v in ("optimized", "ablation", "baseline", "graphs-path"):
+        if v == "graphs-path":      # the CUDA-graph code path, run eagerly on CPU
+            from dotc.engine import Engine
+            from dotc.model_ops import RealExecutor
+            from dotc.policy import TwoClockPolicy
+            eng = Engine(RealExecutor(model, "cpu", graphs=True), TwoClockPolicy())
+        else:
+            eng = make_engine(context(model), v)
+        got = replay(fx, eng, WallClock())
         for r in want:
             total += 1
             if got["token_ids"][r] != want[r]:

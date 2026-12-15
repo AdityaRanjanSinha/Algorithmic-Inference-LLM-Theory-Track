@@ -81,6 +81,9 @@ def main():
     env = dict(gpu=torch.cuda.get_device_name(0) if device == "cuda" else "cpu (smoke test)",
                torch=torch.__version__, transformers=__import__("transformers").__version__,
                target_revision=TARGET_REVISION)
+    probe = make_engine(ctx, "optimized")          # builds (and self-checks) the CUDA graphs once
+    env["cuda_graphs"] = probe.ex.graph_status
+    print("CUDA graphs:", env["cuda_graphs"], flush=True)
     result = dict(environment=env, workloads={}, oracle={}, summary={}, counters={}, decision_trace={},
                   timing_samples={})
 

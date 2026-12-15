@@ -10,12 +10,13 @@ Everything below is clicking and copy-paste; no coding. Budget about an hour the
 ## B. Run it on a Colab T4
 1. Go to colab.research.google.com → **File → Upload notebook** → choose `colab_run.ipynb` from the zip.
 2. **Runtime → Change runtime type → T4 GPU → Save.** Do this before running any cell.
-3. Cell 2 already points at your repository.
+3. Cell 2 already points at your repository, deletes any old copy first and prints the version (`git log`): check it is the newest commit on GitHub.
 4. Run the cells top to bottom (click each cell, press Shift+Enter, wait for it to finish).
 5. What "good" looks like:
    - cell 1 prints `Tesla T4`;
    - cell 3 ends with `T4 environment and Qwen2 import verified.`;
-   - cell 5 ends with `12 passed`;
+   - cell 5 ends with `15 passed`;
+   - cell 5b (CUDA graph check) prints `{'decode': True, 'chunk': True}` on its first line and `ALL EXACT` on its last;
    - cell 6 prints lines ending in `exact_fraction 1.000` for every variant and trial, then a table of medians. **If any line shows exact_fraction below 1.000, stop and send me `results/practice_log.txt`.**
 6. Cell 10 downloads `results.zip`. Upload its files into your repository's `results/` folder (same "Add file → Upload files" page), commit.
 7. Send me the medians table from cell 6, the output of cell 7 (batch probe) and the calibration line. I will help you read them and check the report numbers.
