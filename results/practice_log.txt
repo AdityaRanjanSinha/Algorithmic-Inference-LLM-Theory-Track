@@ -1,32 +1,32 @@
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:40,  1.52it/s]Loading weights:  19%|█▉        | 65/338 [00:00<00:02, 112.93it/s]Loading weights:  29%|██▉       | 99/338 [00:00<00:01, 134.15it/s]Loading weights:  37%|███▋      | 126/338 [00:01<00:01, 137.68it/s]Loading weights:  44%|████▍     | 148/338 [00:01<00:01, 150.35it/s]Loading weights:  50%|█████     | 169/338 [00:01<00:01, 154.93it/s]Loading weights:  56%|█████▌    | 189/338 [00:01<00:00, 150.02it/s]Loading weights:  61%|██████    | 207/338 [00:01<00:00, 151.83it/s]Loading weights:  67%|██████▋   | 225/338 [00:01<00:00, 148.84it/s]Loading weights:  72%|███████▏  | 243/338 [00:01<00:00, 153.95it/s]Loading weights:  77%|███████▋  | 260/338 [00:01<00:00, 156.24it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 162.78it/s]Loading weights:  88%|████████▊ | 296/338 [00:02<00:00, 154.14it/s]Loading weights:  93%|█████████▎| 315/338 [00:02<00:00, 161.71it/s]Loading weights:  98%|█████████▊| 332/338 [00:02<00:00, 158.57it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 139.09it/s]
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<04:41,  1.20it/s]Loading weights:  22%|██▏       | 75/338 [00:00<00:02, 103.86it/s]Loading weights:  32%|███▏      | 108/338 [00:01<00:01, 121.83it/s]Loading weights:  40%|███▉      | 134/338 [00:01<00:01, 132.27it/s]Loading weights:  46%|████▌     | 156/338 [00:01<00:01, 116.25it/s]Loading weights:  51%|█████▏    | 174/338 [00:01<00:01, 115.23it/s]Loading weights:  58%|█████▊    | 195/338 [00:01<00:01, 129.82it/s]Loading weights:  63%|██████▎   | 212/338 [00:01<00:00, 128.38it/s]Loading weights:  68%|██████▊   | 231/338 [00:02<00:00, 137.25it/s]Loading weights:  73%|███████▎  | 247/338 [00:02<00:00, 129.30it/s]Loading weights:  79%|███████▉  | 267/338 [00:02<00:00, 137.88it/s]Loading weights:  83%|████████▎ | 282/338 [00:02<00:00, 138.43it/s]Loading weights:  90%|████████▉ | 303/338 [00:02<00:00, 153.00it/s]Loading weights:  95%|█████████▍| 320/338 [00:02<00:00, 138.03it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 119.36it/s]
 CUDA graphs: {'decode': True, 'chunk': True, 'captured': True, 'enabled': True}
-[burst] oracle computed in 11.8s
-[burst] baseline  trial 1: p95_ttft_ms 8588.157, makespan_ms 12025.347, max_ttft_ms 8588.157, exact_fraction 1.000, peak_allocated_mib 3169.500
-[burst] baseline  trial 2: p95_ttft_ms 8626.643, makespan_ms 11982.432, max_ttft_ms 8626.643, exact_fraction 1.000, peak_allocated_mib 3173.600
-[burst] baseline  trial 3: p95_ttft_ms 8556.380, makespan_ms 11972.446, max_ttft_ms 8556.380, exact_fraction 1.000, peak_allocated_mib 3173.600
-[burst] optimized trial 1: p95_ttft_ms 2498.277, makespan_ms 5544.242, max_ttft_ms 2498.277, exact_fraction 1.000, peak_allocated_mib 3160.200
-[burst] optimized trial 2: p95_ttft_ms 2530.249, makespan_ms 5627.090, max_ttft_ms 2530.249, exact_fraction 1.000, peak_allocated_mib 3242.200
-[burst] optimized trial 3: p95_ttft_ms 2526.029, makespan_ms 5599.014, max_ttft_ms 2526.029, exact_fraction 1.000, peak_allocated_mib 3242.200
-[burst] ablation  trial 1: p95_ttft_ms 4160.556, makespan_ms 5677.317, max_ttft_ms 4160.556, exact_fraction 1.000, peak_allocated_mib 3241.700
-[burst] ablation  trial 2: p95_ttft_ms 4180.054, makespan_ms 5679.149, max_ttft_ms 4180.054, exact_fraction 1.000, peak_allocated_mib 3241.700
-[burst] ablation  trial 3: p95_ttft_ms 4216.081, makespan_ms 5731.293, max_ttft_ms 4216.081, exact_fraction 1.000, peak_allocated_mib 3241.700
-[pressure] oracle computed in 14.3s
-[pressure] baseline  trial 1: p95_ttft_ms 12514.372, makespan_ms 14027.048, max_ttft_ms 12514.372, p95_worst_gap_ms 402.213, exact_fraction 1.000, peak_allocated_mib 3269.100
-[pressure] baseline  trial 2: p95_ttft_ms 12509.740, makespan_ms 13926.747, max_ttft_ms 12509.740, p95_worst_gap_ms 428.418, exact_fraction 1.000, peak_allocated_mib 3204.300
-[pressure] baseline  trial 3: p95_ttft_ms 12591.541, makespan_ms 14033.524, max_ttft_ms 12591.541, p95_worst_gap_ms 419.547, exact_fraction 1.000, peak_allocated_mib 3204.300
-[pressure] optimized trial 1: p95_ttft_ms 6236.624, makespan_ms 8491.777, max_ttft_ms 6236.624, p95_worst_gap_ms 148.835, exact_fraction 1.000, peak_allocated_mib 3279.000
-[pressure] optimized trial 2: p95_ttft_ms 6277.264, makespan_ms 8524.451, max_ttft_ms 6277.264, p95_worst_gap_ms 147.446, exact_fraction 1.000, peak_allocated_mib 3448.100
-[pressure] optimized trial 3: p95_ttft_ms 6287.638, makespan_ms 8543.539, max_ttft_ms 6287.638, p95_worst_gap_ms 146.584, exact_fraction 1.000, peak_allocated_mib 3448.100
-[pressure] ablation  trial 1: p95_ttft_ms 7568.612, makespan_ms 8578.144, max_ttft_ms 7568.612, p95_worst_gap_ms 194.403, exact_fraction 1.000, peak_allocated_mib 3448.100
-[pressure] ablation  trial 2: p95_ttft_ms 7648.363, makespan_ms 8663.600, max_ttft_ms 7648.363, p95_worst_gap_ms 196.367, exact_fraction 1.000, peak_allocated_mib 3448.100
-[pressure] ablation  trial 3: p95_ttft_ms 7660.354, makespan_ms 8672.865, max_ttft_ms 7660.354, p95_worst_gap_ms 198.941, exact_fraction 1.000, peak_allocated_mib 3448.100
+[burst] oracle computed in 11.6s
+[burst] baseline  trial 1: p95_ttft_ms 7965.043, makespan_ms 11703.102, max_ttft_ms 7965.043, exact_fraction 1.000, peak_allocated_mib 3169.500
+[burst] baseline  trial 2: p95_ttft_ms 8337.188, makespan_ms 11661.776, max_ttft_ms 8337.188, exact_fraction 1.000, peak_allocated_mib 3173.600
+[burst] baseline  trial 3: p95_ttft_ms 8430.421, makespan_ms 11741.938, max_ttft_ms 8430.421, exact_fraction 1.000, peak_allocated_mib 3173.600
+[burst] optimized trial 1: p95_ttft_ms 2722.047, makespan_ms 5421.147, max_ttft_ms 2722.047, exact_fraction 1.000, peak_allocated_mib 3160.000
+[burst] optimized trial 2: p95_ttft_ms 2716.865, makespan_ms 5412.965, max_ttft_ms 2716.865, exact_fraction 1.000, peak_allocated_mib 3242.000
+[burst] optimized trial 3: p95_ttft_ms 2726.420, makespan_ms 5476.440, max_ttft_ms 2726.420, exact_fraction 1.000, peak_allocated_mib 3242.000
+[burst] ablation  trial 1: p95_ttft_ms 4002.434, makespan_ms 5450.603, max_ttft_ms 4002.434, exact_fraction 1.000, peak_allocated_mib 3241.700
+[burst] ablation  trial 2: p95_ttft_ms 4023.102, makespan_ms 5479.543, max_ttft_ms 4023.102, exact_fraction 1.000, peak_allocated_mib 3241.700
+[burst] ablation  trial 3: p95_ttft_ms 4094.800, makespan_ms 5556.852, max_ttft_ms 4094.800, exact_fraction 1.000, peak_allocated_mib 3241.700
+[pressure] oracle computed in 13.7s
+[pressure] baseline  trial 1: p95_ttft_ms 12359.738, makespan_ms 13736.965, max_ttft_ms 12359.738, p95_worst_gap_ms 410.911, exact_fraction 1.000, peak_allocated_mib 3269.100
+[pressure] baseline  trial 2: p95_ttft_ms 12323.572, makespan_ms 13726.947, max_ttft_ms 12323.572, p95_worst_gap_ms 422.918, exact_fraction 1.000, peak_allocated_mib 3204.300
+[pressure] baseline  trial 3: p95_ttft_ms 12307.713, makespan_ms 13726.112, max_ttft_ms 12307.713, p95_worst_gap_ms 380.120, exact_fraction 1.000, peak_allocated_mib 3204.300
+[pressure] optimized trial 1: p95_ttft_ms 6317.019, makespan_ms 8670.549, max_ttft_ms 6317.019, p95_worst_gap_ms 144.839, exact_fraction 1.000, peak_allocated_mib 3279.000
+[pressure] optimized trial 2: p95_ttft_ms 6332.112, makespan_ms 8553.067, max_ttft_ms 6332.112, p95_worst_gap_ms 142.486, exact_fraction 1.000, peak_allocated_mib 3448.100
+[pressure] optimized trial 3: p95_ttft_ms 5982.548, makespan_ms 8527.609, max_ttft_ms 5982.548, p95_worst_gap_ms 148.319, exact_fraction 1.000, peak_allocated_mib 3448.100
+[pressure] ablation  trial 1: p95_ttft_ms 7485.914, makespan_ms 8484.542, max_ttft_ms 7485.914, p95_worst_gap_ms 194.042, exact_fraction 1.000, peak_allocated_mib 3448.100
+[pressure] ablation  trial 2: p95_ttft_ms 7480.287, makespan_ms 8486.807, max_ttft_ms 7480.287, p95_worst_gap_ms 192.361, exact_fraction 1.000, peak_allocated_mib 3448.100
+[pressure] ablation  trial 3: p95_ttft_ms 7545.398, makespan_ms 8545.175, max_ttft_ms 7545.398, p95_worst_gap_ms 195.836, exact_fraction 1.000, peak_allocated_mib 3448.100
 
 === medians over trials ===
-burst    baseline  exact(min) 1.000  p95 TTFT   8588.2 ms  makespan  11982.4 ms  peak 3174 MiB
-burst    optimized exact(min) 1.000  p95 TTFT   2526.0 ms  makespan   5599.0 ms  peak 3242 MiB
-burst    ablation  exact(min) 1.000  p95 TTFT   4180.1 ms  makespan   5679.1 ms  peak 3242 MiB
-pressure baseline  exact(min) 1.000  p95 TTFT  12514.4 ms  p95 worst gap   419.5 ms  makespan  14027.0 ms  peak 3204 MiB
-pressure optimized exact(min) 1.000  p95 TTFT   6277.3 ms  p95 worst gap   147.4 ms  makespan   8524.5 ms  peak 3448 MiB
-pressure ablation  exact(min) 1.000  p95 TTFT   7648.4 ms  p95 worst gap   196.4 ms  makespan   8663.6 ms  peak 3448 MiB
-calibration: {'decode_ms_median': 21.0625, 'chunk128_ms_median': 33.460499999999996}
+burst    baseline  exact(min) 1.000  p95 TTFT   8337.2 ms  makespan  11703.1 ms  peak 3174 MiB
+burst    optimized exact(min) 1.000  p95 TTFT   2722.0 ms  makespan   5421.1 ms  peak 3242 MiB
+burst    ablation  exact(min) 1.000  p95 TTFT   4023.1 ms  makespan   5479.5 ms  peak 3242 MiB
+pressure baseline  exact(min) 1.000  p95 TTFT  12323.6 ms  p95 worst gap   410.9 ms  makespan  13726.9 ms  peak 3204 MiB
+pressure optimized exact(min) 1.000  p95 TTFT   6317.0 ms  p95 worst gap   144.8 ms  makespan   8553.1 ms  peak 3448 MiB
+pressure ablation  exact(min) 1.000  p95 TTFT   7485.9 ms  p95 worst gap   194.0 ms  makespan   8486.8 ms  peak 3448 MiB
+calibration: {'decode_ms_median': 21.0135, 'chunk128_ms_median': 34.069}
 wrote results/practice.json

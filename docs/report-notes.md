@@ -62,7 +62,7 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 - Batch probe: no linear layer was bitwise equal between 1 row and a row inside 8 or 128 rows; yet a batched greedy run of 8 public prompts x 24 tokens matched the oracle on all 8. So batching changes the arithmetic (not exact by construction) but flips are rare on this text: a measured risk, which is why we kept one request per forward.
 - Baseline worst gap varied 378-428 ms across trials: real T4 timing noise, which the simulator does not model.
 
-### Round 3 T4 run with CUDA graphs (15 Dec, commit ab444c6), medians of 3: this is results/practice.json
+### Round 3 T4 run with CUDA graphs (15 Dec, commit ab444c6), medians of 3: results/before_startup_fix/practice.json
 Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT (`results/graph_check_log.txt`). Decode 33.89 → 18.82 ms with graphs (1.8× faster); 128-token chunk 33.36 → 30.26 ms. Engine calibration during the run: decode 21.1 ms, chunk 33.5 ms. All 18 runs exact. Baseline runs without graphs (it is the reference engine); ablation and optimized both use graphs, so ablation vs optimized isolates the two-clock scheduler.
 
 | Public trace | Baseline | Ablation | Optimized |
@@ -86,7 +86,7 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - Re-tuning (`bench/tune.py`, 36 settings × 3 cost models: T4 eager measured, and two guesses for graph costs): the only change worth making was `junior_alone_factor` 1.0 → 1.5 (mean over 120 random traces 26.16 → 26.57 points, worst model 25.70 → 26.27, public pair 30.95 → 32.06).
 - Fill from the new run: `results/graph_check_log.txt` (self-check status, decode/chunk ms with and without graphs, ALL EXACT), the new `results/practice.json` (its `environment.cuda_graphs`), and the medians table.
 
-### Hidden-trace rehearsal on the T4 (15 Dec, results/random_t4.json)
+### Hidden-trace rehearsal on the T4 (15 Dec, results/before_startup_fix/random_t4.json)
 - 10 random Burst + 10 random Pressure traces, held-out seeds 100-109, 3 runs each, random token ids: all exact. Mean 17.90/20 Burst + 16.67/20 Pressure = 34.57/40 latency points. Simulator with the measured costs predicted 18.06 and 14.38.
 - Short of 2x: Burst with 1 request or sparse arrivals (nothing to schedule; TTFT = prefill time). Pressure where all 5 requests arrive together at t=0 (worst gap 155-220 ms in the start-up phase, when streams that already have a token wait behind two chunks of other streams).
 
@@ -94,6 +94,7 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - Cause (simulator reproduces it): when all requests arrive together, nobody is "established", so the first stream to get a token is a junior and waits while the others prefill (two chunks plus decodes between its tokens).
 - Fix: requests that arrive within 50 ms of each other are a cohort; their non-final chunks run before any final chunk, so they start streaming together. Also junior_factor 6 -> 3 (`bench/tune_graphs.py`, baseline at eager costs, optimized at graph costs).
 - Simulator: tuning seeds 35.43 -> 36.12 of 40; held-out seeds 100-159: 36.19; the same 10+10 traces as the T4 rehearsal: 32.85 -> 33.99 (all from Pressure). Public pair stays 40/40. Remaining Pressure gap is about one decode round of all 5 streams plus a chunk: without batching, decode cost sets this floor.
+- T4 result (commit 0712761): random traces 34.57 -> **36.64/40** (Burst 17.90 -> 18.50, Pressure 16.67 -> 18.14), all exact; seed 101 Pressure 10.3 -> 16.5. Public pair still 40/40, all 18 runs exact: Burst p95 TTFT 8337 -> 2722 ms (3.06x), Pressure worst gap 410.9 -> 144.8 ms (2.84x). These are now results/practice.json and results/random_t4.json; the round-3 versions are in results/before_startup_fix/.
 - Tried and rejected: treating simultaneous arrivals as protected peers (lower score; it delays Burst TTFT).
 
 ## 4. Analysis (pick one win and one limit)
