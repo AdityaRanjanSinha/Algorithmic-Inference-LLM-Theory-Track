@@ -86,6 +86,10 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - Re-tuning (`bench/tune.py`, 36 settings × 3 cost models: T4 eager measured, and two guesses for graph costs): the only change worth making was `junior_alone_factor` 1.0 → 1.5 (mean over 120 random traces 26.16 → 26.57 points, worst model 25.70 → 26.27, public pair 30.95 → 32.06).
 - Fill from the new run: `results/graph_check_log.txt` (self-check status, decode/chunk ms with and without graphs, ALL EXACT), the new `results/practice.json` (its `environment.cuda_graphs`), and the medians table.
 
+### Hidden-trace rehearsal on the T4 (15 Dec, results/random_t4.json)
+- 10 random Burst + 10 random Pressure traces, held-out seeds 100-109, 3 runs each, random token ids: all exact. Mean 17.90/20 Burst + 16.67/20 Pressure = 34.57/40 latency points. Simulator with the measured costs predicted 18.06 and 14.38.
+- Short of 2x: Burst with 1 request or sparse arrivals (nothing to schedule; TTFT = prefill time). Pressure where all 5 requests arrive together at t=0 (worst gap 155-220 ms in the start-up phase, when streams that already have a token wait behind two chunks of other streams).
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**
