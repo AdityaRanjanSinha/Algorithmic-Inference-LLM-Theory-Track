@@ -34,6 +34,7 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 | `dotc/sim.py`, `bench/simulate.py` | Cost-model simulator that runs the same engine and policy code on a virtual clock |
 | `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |
 | `bench/run_practice.py` | The reproduction command |
+| `bench/run_random.py` | Hidden-trace rehearsal on the GPU: random traces (held-out seeds), baseline vs optimized, official points per trace, simulator comparison |
 | `bench/live_check.py` | Prints timestamps and scheduler decisions for a mini-trace or a judge-supplied trace |
 | `tools/check_graphs.py` | T4 check: graph self-check, decode/chunk timings with and without graphs, 6 public requests vs the oracle |
 | `bench/tune.py` | Grid search of the scheduler's settings on the simulator under three T4 cost models |
