@@ -143,3 +143,25 @@ def test_self_check_catches_a_difference():
     seg.core.norm = lambda h: h                     # the bug
     assert self_check(model, "cpu", seg, None)["decode"] is False
     assert real_norm is model.model.norm
+
+
+def test_pipelined_commits_exact_and_in_contract():
+    """Deferred (pipelined) commits: same tokens as the oracle, every token emitted in the step that computed
+    it, never more than 8 per request per step, including identical prompts and shared prefixes."""
+    import torch
+    from bench.driver import WallClock, replay
+    from dotc.engine import Engine
+    from dotc.model_ops import RealExecutor
+    from dotc.oracle import oracle_for_fixture
+    from dotc.policy import TwoClockPolicy
+    from tests.helpers import random_fixture, tiny_qwen
+    model = tiny_qwen(torch.float32)
+    for seed in range(4):
+        fx = random_fixture(seed, pressure=seed % 2 == 1)
+        want = oracle_for_fixture(model, "cpu", fx)
+        eng = Engine(RealExecutor(model, "cpu", graphs=True, pipeline=True), TwoClockPolicy())
+        assert eng.pipeline
+        got = replay(fx, eng, WallClock())
+        assert got["token_ids"] == want
+        assert not eng._pending
+        assert all(t is not None for r in eng.active for t in r.tokens)

@@ -54,9 +54,13 @@ def _ctx(cache):
 
 
 class RealExecutor:
-    def __init__(self, model, device: str, graphs=None):
+    def __init__(self, model, device: str, graphs=None, pipeline=None):
         """graphs: None = auto (piecewise CUDA graphs on a GPU, unless DOTC_GRAPHS=0), True = use the segmented
-        forward even on CPU (eagerly, for tests), False = plain transformers forward."""
+        forward even on CPU (eagerly, for tests), False = plain transformers forward.
+        pipeline: None = auto (on a GPU, unless DOTC_PIPELINE=0), True/False = force. With the pipeline on, a
+        forward pass returns as soon as its kernels are queued; the engine reads each token back one forward
+        later (issue_token / resolve), so the CPU prepares the next forward while the GPU computes this one.
+        Same kernels, same order, one CUDA stream: the arithmetic is unchanged."""
         self.model = model
         self.device = device
         self.cuda = str(device).startswith("cuda")
@@ -68,6 +72,14 @@ class RealExecutor:
             gr = get_graphs(model, device, capture=self.cuda)
             self.seg1, self.seg128 = gr["seg1"], gr["seg128"]
             self.graph_status = dict(gr["status"], enabled=True)
+        if pipeline is None:
+            pipeline = self.cuda and os.environ.get("DOTC_PIPELINE", "1") != "0"
+        self.pipeline = bool(pipeline)
+        self._ring = None
+        if self.pipeline and self.cuda:
+            self._ring = torch.empty(256, dtype=torch.long).pin_memory()   # host slots for async token copies
+        self._ring_i = 0
+        self._inflight = []      # (kind, tokens, ctx, start_event, end_event, cpu_ms) awaiting GPU timing
         self.t0 = time.perf_counter()
         # online cost estimates (ms), exponential moving averages; seeded with rough T4 guesses
         self._dec_ema = _PRIOR["decode"]
@@ -90,10 +102,67 @@ class RealExecutor:
         if self.cuda:
             torch.cuda.synchronize()
 
+    def _start(self):
+        if self.pipeline and self.cuda:
+            ev = torch.cuda.Event(enable_timing=True)
+            ev.record()
+            return ev
+        return None
+
+    def _finish(self, kind, n, ctx, t_cpu, ev0):
+        """Record the cost of a forward. Synchronous mode: wall time after a sync. Pipelined mode: the forward's
+        effective cost is max(GPU time, CPU time to queue it); GPU time is read once its end event is done."""
+        if ev0 is None:
+            self._sync()
+            self._account(kind, n, ctx, self.now() - t_cpu)
+            return
+        ev1 = torch.cuda.Event(enable_timing=True)
+        ev1.record()
+        self._inflight.append((kind, n, ctx, ev0, ev1, self.now() - t_cpu))
+        self._poll_timing()
+
+    def _poll_timing(self, wait=False):
+        while self._inflight:
+            kind, n, ctx, ev0, ev1, cpu_ms = self._inflight[0]
+            if not wait and not ev1.query():
+                return
+            ev1.synchronize()
+            self._inflight.pop(0)
+            self._account(kind, n, ctx, max(ev0.elapsed_time(ev1), cpu_ms))
+
+    def _account(self, kind, n, ctx, ms):
+        if kind == "decode":
+            self._dec_ema += self.alpha * (ms - self._dec_ema)
+            _PRIOR["decode"] = self._dec_ema
+        elif n == 128:
+            self._chunk_ema += self.alpha * (ms - self._chunk_ema)
+            _PRIOR["chunk"] = self._chunk_ema
+        self.timing_log.append((kind, n, ctx, round(ms, 3)))
+
+    def issue_token(self, tok):
+        """Start copying a [1,1] device token to the host without waiting; resolve() returns it as an int."""
+        if self._ring is None:
+            return tok
+        slot = self._ring[self._ring_i:self._ring_i + 1]
+        self._ring_i = (self._ring_i + 1) % len(self._ring)
+        slot.copy_(tok.view(1), non_blocking=True)
+        ev = torch.cuda.Event()
+        ev.record()
+        return (slot, ev)
+
+    def resolve(self, handle) -> int:
+        if self._ring is None:
+            return int(handle.item())
+        slot, ev = handle
+        ev.synchronize()                 # waits for this token only, not for forwards queued after it
+        self._poll_timing()
+        return int(slot[0])
+
     # -- model calls
     @torch.inference_mode()
     def prefill(self, cache, ids):
         t = self.now()
+        ev0 = self._start()
         if self.seg128 is not None and len(ids) == 128:
             if cache is None:
                 cache = DynamicCache(config=self.model.config)     # what the model creates itself
@@ -101,21 +170,19 @@ class RealExecutor:
             tok = tok.clone()                                      # the graph's buffer is reused next call
             out_cache = cache
         else:
-            x = torch.tensor([ids], dtype=torch.long, device=self.device)
+            x = torch.tensor([ids], dtype=torch.long)
+            if self.cuda:
+                x = (x.pin_memory() if self.pipeline else x).to(self.device, non_blocking=self.pipeline)
             out = self.model(input_ids=x, past_key_values=cache, use_cache=True)
             tok = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)          # shape [1, 1]
             out_cache = out.past_key_values
-        self._sync()
-        ms = self.now() - t
-        if len(ids) == 128:
-            self._chunk_ema += self.alpha * (ms - self._chunk_ema)
-            _PRIOR["chunk"] = self._chunk_ema
-        self.timing_log.append(("chunk", len(ids), _ctx(out_cache), round(ms, 3)))
+        self._finish("chunk", len(ids), _ctx(out_cache), t, ev0)
         return out_cache, tok
 
     @torch.inference_mode()
     def decode(self, cache, tok):
         t = self.now()
+        ev0 = self._start()
         if self.seg1 is not None:
             nxt, _ = self.seg1.run(cache, tok, cache.get_seq_length())
             nxt = nxt.clone()
@@ -124,15 +191,14 @@ class RealExecutor:
             out = self.model(input_ids=tok, past_key_values=cache, use_cache=True)
             nxt = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)
             out_cache = out.past_key_values
-        self._sync()
-        ms = self.now() - t
-        self._dec_ema += self.alpha * (ms - self._dec_ema)
-        _PRIOR["decode"] = self._dec_ema
-        self.timing_log.append(("decode", 1, _ctx(out_cache), round(ms, 3)))
+        self._finish("decode", 1, _ctx(out_cache), t, ev0)
         return out_cache, nxt
 
     def to_host(self, h) -> int:
         return int(h.item())
+
+    def flush(self):
+        self._poll_timing(wait=True)
 
     def token_handle(self, t: int):
         return torch.tensor([[t]], dtype=torch.long, device=self.device)

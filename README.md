@@ -36,11 +36,13 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 | `bench/run_practice.py` | The reproduction command |
 | `bench/run_random.py` | Hidden-trace rehearsal on the GPU: random traces (held-out seeds), baseline vs optimized, official points per trace, simulator comparison |
 | `bench/live_check.py` | Prints timestamps and scheduler decisions for a mini-trace or a judge-supplied trace |
+| `tools/check_pipeline.py` | T4 check: decode cost with and without the pipelined readback, public traces exact both ways |
 | `tools/check_graphs.py` | T4 check: graph self-check, decode/chunk timings with and without graphs, 6 public requests vs the oracle |
 | `bench/tune.py` | Grid search of the scheduler's settings on the simulator under three T4 cost models |
 | `tools/probe_exactness.py` | Large T4 probe: batched decode and speculative verification vs the oracle on 192 prompts, with near-tie margins |
 | `tools/probe_batch_invariance.py` | T4 probe: is batching bitwise exact? (why we do not batch) |
 | `tests/` | CPU tests: exactness vs the oracle, reuse, contract, canary, mutation test |
+| `docs/research-what-is-left.md` | Where the remaining points are, which published ideas fit an exact engine and which do not |
 | `docs/EXPLAINED.md` | Everything explained from first principles (start here) |
 | `docs/` | Walkthrough, report notes, Colab steps |
 

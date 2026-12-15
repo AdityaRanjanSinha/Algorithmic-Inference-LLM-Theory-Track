@@ -36,6 +36,9 @@ class Engine:
         self._version = 0                     # bumps when the prefix store changes (invalidates lookups)
         self._step_commits: dict[Req, int] = defaultdict(int)
         self._emit = None
+        # pipelined commits: tokens whose forward is queued on the GPU but not yet read back (see _issue)
+        self.pipeline = bool(getattr(executor, "pipeline", False))
+        self._pending = []
         self.step_no = 0
         self.trace_on = trace
         self.trace: list[dict] = []           # timestamped decisions, for the report and live check
@@ -65,6 +68,7 @@ class Engine:
                 raise ValueError(kind)
             if self.policy.admit_mid_step:
                 self.admit()
+        self._drain(0)                         # every token issued in this step is emitted in this step
         self.active = [r for r in self.active if not r.done]
         self.step_no += 1
         self.counters["steps"] += 1
@@ -117,6 +121,41 @@ class Engine:
         if r.first_commit_ms is None:
             r.first_commit_ms = r.last_commit_ms
 
+    def _issue(self, r: Req, tok_h) -> None:
+        """Commit the token a forward just produced. Synchronous mode: read it now. Pipelined mode: reserve the
+        token's place (r.tokens gets None, so the policy sees it as produced) and start an async copy; it is
+        emitted after the NEXT forward has been queued, so the CPU work of that forward overlaps this one's GPU
+        work. Tokens are emitted in the order they were computed, and always within the same step."""
+        if not self.pipeline:
+            self._commit(r, self.ex.to_host(tok_h))
+            return
+        assert self.can_commit(r), "policy asked for a 9th commit in one step"
+        r.tokens.append(None)
+        self._step_commits[r] += 1
+        if r.first_commit_ms is None:            # provisional until emitted, so the policy's clocks have a value
+            r.first_commit_ms = r.last_commit_ms = self.ex.now()
+            r.__dict__["_provisional"] = True
+        self._pending.append((r, len(r.tokens) - 1, self.ex.issue_token(tok_h), self._why))
+        self._drain(1)
+
+    def _drain(self, keep: int) -> None:
+        while len(self._pending) > keep:
+            r, i, h, why = self._pending.pop(0)
+            tok = self.ex.resolve(h)
+            r.tokens[i] = tok
+            self._emit(r.rid, int(tok))
+            r.last_commit_ms = self.ex.now()
+            if self.trace_on:
+                self.trace.append(dict(t_ms=round(self.ex.now(), 3), step=self.step_no, ev="commit", rid=r.rid,
+                                       n=i + 1, why=why))
+            if r.__dict__.pop("_provisional", False):
+                r.first_commit_ms = r.last_commit_ms
+
+    def _resolved(self, L: Req, i: int):
+        if L.tokens[i] is None:
+            self._drain(0)
+        return L.tokens[i]
+
     def _prefill(self, r: Req) -> None:
         if not r.prefilling or not self.can_commit(r):
             return
@@ -133,7 +172,7 @@ class Engine:
         self._log("chunk", r, n=n)
         if r.pos == len(r.prompt):
             r.next_input = tok_h
-            self._commit(r, self.ex.to_host(tok_h))
+            self._issue(r, tok_h)
 
     def _decode(self, r: Req) -> None:
         if not r.decoding or not self.can_commit(r):
@@ -144,11 +183,12 @@ class Engine:
             if i < len(L.tokens):              # identical prompt: the leader already computed this token
                 r.copied_tokens += 1
                 self.counters["copied_tokens"] += 1
-                self._commit(r, L.tokens[i])
+                self._commit(r, self._resolved(L, i))
                 return
             if not L.done:                     # leader is still producing; wait for it (costs nothing)
                 return
             # Leader finished and we need more tokens: continue from the leader's final cache.
+            self._resolved(L, len(L.tokens) - 1)
             r.cache = self.ex.clone(L.cache, None)
             r.next_input = self.ex.token_handle(L.tokens[-1])
             r.leader = None
@@ -157,7 +197,7 @@ class Engine:
         r.next_input = tok_h
         r.computed_decodes += 1
         self.counters["decodes"] += 1
-        self._commit(r, self.ex.to_host(tok_h))
+        self._issue(r, tok_h)
 
     # ------------------------------------------------------------------ reuse
     def _key(self, r: Req, b: int):
@@ -210,7 +250,7 @@ class Engine:
                 r.copied_tokens += 1
                 r.reused_prompt_tokens = len(r.prompt)
                 self.counters["copied_tokens"] += 1
-                self._commit(r, r.leader.tokens[0])
+                self._commit(r, self._resolved(r.leader, 0))
             return True                        # either committed, or waiting for the leader's prefill
         # 2) Shared 128-aligned prefix (or same full prompt): copy the KV instead of recomputing it.
         b, hit = self._lookup(r)
@@ -224,7 +264,7 @@ class Engine:
         r.pos = b
         if b == len(r.prompt):
             r.next_input = tok_h
-            self._commit(r, self.ex.to_host(tok_h))
+            self._issue(r, tok_h)
         return True
 
     # ------------------------------------------------------------------ trace

@@ -6,7 +6,8 @@ make_engine(context, variant) returns a fresh engine with step(arrivals, emit).
                        (prefix reuse stays on), so the comparison isolates the scheduler.
   variant "baseline":  (our practice runs only) the reference engine: baseline policy, no reuse, plain
                        transformers forward (no CUDA graphs).
-Set DOTC_GRAPHS=0 to switch the CUDA graphs off in optimized/ablation (for experiments).
+Set DOTC_GRAPHS=0 to switch the CUDA graphs off in optimized/ablation (for experiments), and DOTC_PIPELINE=0 to
+switch off the pipelined token readback (CPU work of the next forward overlapping GPU work of this one).
 """
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ from dotc.policy import BaselinePolicy, TwoClockPolicy  # noqa: E402
 def make_engine(context, variant="optimized"):
     # optimized and ablation share the same executor (piecewise CUDA graphs on a GPU, after a bitwise
     # self-check), so the ablation still differs from optimized only in the scheduler.
-    ex = RealExecutor(context.target, context.device, graphs=None if variant != "baseline" else False)
+    ex = RealExecutor(context.target, context.device, graphs=None if variant != "baseline" else False,
+                      pipeline=None if variant != "baseline" else False)
     if variant == "optimized":
         policy, reuse = TwoClockPolicy(), True
     elif variant == "ablation":
