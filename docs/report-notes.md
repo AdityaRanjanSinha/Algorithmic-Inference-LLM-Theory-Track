@@ -97,6 +97,12 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - T4 result (commit 0712761): random traces 34.57 -> **36.64/40** (Burst 17.90 -> 18.50, Pressure 16.67 -> 18.14), all exact; seed 101 Pressure 10.3 -> 16.5. Public pair still 40/40, all 18 runs exact: Burst p95 TTFT 8337 -> 2722 ms (3.06x), Pressure worst gap 410.9 -> 144.8 ms (2.84x). These are now results/practice.json and results/random_t4.json; the round-3 versions are in results/before_startup_fix/.
 - Tried and rejected: treating simultaneous arrivals as protected peers (lower score; it delays Burst TTFT).
 
+### Exactness probe at scale (15 Dec, results/exactness_probe.json)
+- 192 prompts (organiser-style records, Qwen-sampled natural text, random tokens) x 64 output tokens = 12,288 positions vs the oracle, on the T4.
+- Flipped prompts: batch2 9/192, batch4 9/192, batch8 7/192, speculative verify with a perfect draft (5 tokens per pass) 5/192, prompt-lookup speculative 8/192. Every group (records, sampled, random) had flips.
+- Every flip happened where the oracle's top-2 logit margin was 0.0156 or less (one or two FP16 rounding steps), 0 in about half of them (an exact tie, broken by lowest id). 142 of 12,288 positions have margin < 0.05, 22 are exact ties: near ties are common enough to hit.
+- What it would have bought: a batched step of 8 costs 34.0 ms vs 34.5 ms for one decode; prompt-lookup gives 2.44 tokens per pass. Large speed-ups, but about 4% of 64-token requests change output, so roughly a third of 12-request traces would contain a flip (losing that trace's latency points and exactness). Expected loss far exceeds the at most +3.4 points left to gain. Decision: keep one request per forward, single-token decode.
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**

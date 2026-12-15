@@ -1,0 +1,13 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<06:18,  1.12s/it]Loading weights:  19%|█▊        | 63/338 [00:01<00:03, 69.78it/s]Loading weights:  28%|██▊       | 96/338 [00:01<00:03, 80.07it/s]Loading weights:  35%|███▌      | 119/338 [00:01<00:02, 85.73it/s]Loading weights:  41%|████      | 137/338 [00:02<00:02, 82.06it/s]Loading weights:  47%|████▋     | 159/338 [00:02<00:01, 99.02it/s]Loading weights:  52%|█████▏    | 175/338 [00:02<00:01, 104.60it/s]Loading weights:  58%|█████▊    | 195/338 [00:02<00:01, 121.35it/s]Loading weights:  63%|██████▎   | 212/338 [00:02<00:01, 120.04it/s]Loading weights:  68%|██████▊   | 231/338 [00:02<00:00, 124.34it/s]Loading weights:  73%|███████▎  | 246/338 [00:02<00:00, 122.47it/s]Loading weights:  79%|███████▉  | 267/338 [00:02<00:00, 129.66it/s]Loading weights:  83%|████████▎ | 281/338 [00:03<00:00, 131.38it/s]Loading weights:  90%|████████▉ | 303/338 [00:03<00:00, 139.54it/s]Loading weights:  94%|█████████▍| 318/338 [00:03<00:00, 138.01it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 100.08it/s]
+192 prompts built in 189s
+reference done in 482s; output positions 12288, near ties: margin<0.05: 142, <0.25: 561, exact ties (0): 22
+batch2           flipped prompts   9 / 192  by group {'records': 4, 'sampled': 4, 'random': 1}  step_ms_median 32.66 seconds 235
+batch4           flipped prompts   9 / 192  by group {'records': 3, 'sampled': 5, 'random': 1}  step_ms_median 32.72 seconds 128
+batch8           flipped prompts   7 / 192  by group {'records': 3, 'sampled': 3, 'random': 1}  step_ms_median 33.98 seconds 76
+[transformers] Calling `crop` with a positive value is deprecated and will be removed in version 5.18. Please use a negative integer to remove that number of tokens from the cache instead.
+spec_oracle_k4   flipped prompts   5 / 192  by group {'records': 1, 'sampled': 3, 'random': 1}  tokens_per_forward 4.663 seconds 110
+spec_lookup_k4   flipped prompts   8 / 192  by group {'records': 3, 'sampled': 4, 'random': 1}  tokens_per_forward 2.44 seconds 197
+
+single decode 34.53 ms; total flipped prompts over all modes: 38
+wrote results/exactness_probe.json
