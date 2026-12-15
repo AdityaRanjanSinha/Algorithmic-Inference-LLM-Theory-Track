@@ -57,7 +57,8 @@ class RealExecutor:
     def __init__(self, model, device: str, graphs=None, pipeline=None):
         """graphs: None = auto (piecewise CUDA graphs on a GPU, unless DOTC_GRAPHS=0), True = use the segmented
         forward even on CPU (eagerly, for tests), False = plain transformers forward.
-        pipeline: None = auto (on a GPU, unless DOTC_PIPELINE=0), True/False = force. With the pipeline on, a
+        pipeline: None = auto (OFF unless DOTC_PIPELINE=1; measured on the T4 it did not help, see
+        docs/research-what-is-left.md), True/False = force. With the pipeline on, a
         forward pass returns as soon as its kernels are queued; the engine reads each token back one forward
         later (issue_token / resolve), so the CPU prepares the next forward while the GPU computes this one.
         Same kernels, same order, one CUDA stream: the arithmetic is unchanged."""
@@ -73,7 +74,7 @@ class RealExecutor:
             self.seg1, self.seg128 = gr["seg1"], gr["seg128"]
             self.graph_status = dict(gr["status"], enabled=True)
         if pipeline is None:
-            pipeline = self.cuda and os.environ.get("DOTC_PIPELINE", "1") != "0"
+            pipeline = self.cuda and os.environ.get("DOTC_PIPELINE", "0") == "1"
         self.pipeline = bool(pipeline)
         self._ring = None
         if self.pipeline and self.cuda:

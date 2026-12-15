@@ -76,7 +76,7 @@ bad = 0
 for fam in ("burst", "pressure"):
     fx = data[fam]
     want = oracle_for_fixture(model, "cuda", fx)
-    for flag in ("0", "1"):
+    for flag in ("0", "1"):   # 0 = default engine, 1 = experimental pipeline
         os.environ["DOTC_PIPELINE"] = flag
         replay(warmup_fixture(), make_engine(ctx, "optimized"), WallClock())
         eng = make_engine(ctx, "optimized")

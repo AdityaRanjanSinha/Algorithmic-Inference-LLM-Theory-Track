@@ -6,8 +6,8 @@ make_engine(context, variant) returns a fresh engine with step(arrivals, emit).
                        (prefix reuse stays on), so the comparison isolates the scheduler.
   variant "baseline":  (our practice runs only) the reference engine: baseline policy, no reuse, plain
                        transformers forward (no CUDA graphs).
-Set DOTC_GRAPHS=0 to switch the CUDA graphs off in optimized/ablation (for experiments), and DOTC_PIPELINE=0 to
-switch off the pipelined token readback (CPU work of the next forward overlapping GPU work of this one).
+Set DOTC_GRAPHS=0 to switch the CUDA graphs off in optimized/ablation (for experiments), and DOTC_PIPELINE=1 to
+switch on the experimental pipelined token readback (measured on the T4: no gain, so off by default).
 """
 from __future__ import annotations
 

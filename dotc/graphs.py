@@ -141,10 +141,7 @@ class SegmentedForward:
         if isinstance(ids, torch.Tensor):
             self.ids.copy_(ids.view(1, self.n))
         else:
-            host = torch.tensor([ids], dtype=torch.long)
-            if self.capture:
-                host = host.pin_memory()     # an async copy: does not wait for work already queued on the GPU
-            self.ids.copy_(host, non_blocking=True)
+            self.ids.copy_(torch.tensor([ids], dtype=torch.long, device=self.device), non_blocking=True)
         torch.add(self.arange, start, out=self.pos[0])
         self._run_segment(0)
         mask = create_causal_mask(config=self.cfg, inputs_embeds=self.embeds, attention_mask=None,

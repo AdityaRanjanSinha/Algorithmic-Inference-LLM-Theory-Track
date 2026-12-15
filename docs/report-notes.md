@@ -103,6 +103,9 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - Every flip happened where the oracle's top-2 logit margin was 0.0156 or less (one or two FP16 rounding steps), 0 in about half of them (an exact tie, broken by lowest id). 142 of 12,288 positions have margin < 0.05, 22 are exact ties: near ties are common enough to hit.
 - What it would have bought: a batched step of 8 costs 34.0 ms vs 34.5 ms for one decode; prompt-lookup gives 2.44 tokens per pass. Large speed-ups, but about 4% of 64-token requests change output, so roughly a third of 12-request traces would contain a flip (losing that trace's latency points and exactness). Expected loss far exceeds the at most +3.4 points left to gain. Decision: keep one request per forward, single-token decode.
 
+### Round 5 (15 Dec): CPU/GPU overlap, measured and rejected
+- Pipelined token readback (queue the next forward before reading the previous token; vLLM async output processing, SGLang/TensorRT-LLM overlap schedulers). Exact on the T4 (ALL EXACT), but decode 19.31 -> 18.90 ms only: after graphs the decode is GPU-bound. Random traces 36.41 vs 36.64 (no gain); Pressure gaps slightly worse from commit jitter. Off by default. Details: docs/research-what-is-left.md, results/pipeline_experiment/.
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**
