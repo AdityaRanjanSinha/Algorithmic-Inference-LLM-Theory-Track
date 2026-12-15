@@ -62,7 +62,23 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 - Batch probe: no linear layer was bitwise equal between 1 row and a row inside 8 or 128 rows; yet a batched greedy run of 8 public prompts x 24 tokens matched the oracle on all 8. So batching changes the arithmetic (not exact by construction) but flips are rare on this text: a measured risk, which is why we kept one request per forward.
 - Baseline worst gap varied 378-428 ms across trials: real T4 timing noise, which the simulator does not model.
 
-### Round 3 (15 Dec): CUDA graphs, less overhead, re-tuning [T4 pending]
+### Round 3 T4 run with CUDA graphs (15 Dec, commit ab444c6), medians of 3: this is results/practice.json
+Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT (`results/graph_check_log.txt`). Decode 33.89 → 18.82 ms with graphs (1.8× faster); 128-token chunk 33.36 → 30.26 ms. Engine calibration during the run: decode 21.1 ms, chunk 33.5 ms. All 18 runs exact. Baseline runs without graphs (it is the reference engine); ablation and optimized both use graphs, so ablation vs optimized isolates the two-clock scheduler.
+
+| Public trace | Baseline | Ablation | Optimized |
+|---|---|---|---|
+| Burst p95 TTFT | 8588 ms | 4180 ms | 2526 ms |
+| Burst makespan | 11982 ms | 5679 ms | 5599 ms |
+| Pressure p95 worst gap | 419.5 ms | 196.4 ms | 147.4 ms |
+| Pressure p95 TTFT | 12514 ms | 7648 ms | 6277 ms |
+| Pressure makespan | 14027 ms | 8664 ms | 8524 ms |
+| Peak allocated | 3174–3204 MiB | 3242–3448 MiB | 3242–3448 MiB |
+
+- Points (20 × min(1, B/(2T))): Burst 8588/2526 = 3.4× → 20/20; Pressure gap 419.5/147.4 = 2.85× → 20/20. Guards pass (makespan and Pressure TTFT both below baseline). So 40/40 latency points on the public pair, plus exactness.
+- Hidden traces: simulator with the measured graph costs, same costs for all variants so it shows the scheduler alone (`results/simulation_t4_graphs.txt`): optimized 27.1/40 vs ablation 21.9 on 120 random traces. The real score on hidden traces should be higher than that, because the real baseline has no graphs.
+- Batch probe repeated: still no linear layer bitwise equal across batch sizes; batched greedy differed on 0 of 8 requests.
+
+### Round 3 (15 Dec): CUDA graphs, less overhead, re-tuning
 - Why: the T4 calibration showed decode (33.9 ms) ≈ 128-token chunk (33.4 ms), so the forward is CPU/launch-bound, not GPU-bound. Removing launch overhead is the biggest lever left that keeps the arithmetic identical.
 - Design: the forward is cut at attention. Graph segments: (embed + rotary + layer-0 pre-attention), then (post-attention of layer i−1 + pre-attention of layer i) for each layer, then (post-attention + final norm + lm_head + argmax): 29 graphs per shape, two shapes (1 token, 128 tokens). Attention itself runs eagerly with transformers' own attention function on the normal DynamicCache, so cache lengths, strides and SDPA kernel choice are exactly the plain path's.
 - Safety: at start-up a self-check compares logits and caches bit for bit with plain transformers (prompts of 128, 256 and 300 tokens, chunk by chunk, plus 4 decodes each). Graphs are used only for the shapes that pass. CPU tests: segmented forward = transformers bitwise (fp32, bf16); a test plants a difference and checks the self-check catches it; stress run 1,932/1,932 request outputs exact including the graph path.

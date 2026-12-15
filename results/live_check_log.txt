@@ -1,99 +1,99 @@
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<06:12,  1.11s/it]Loading weights:  19%|█▉        | 65/338 [00:01<00:04, 68.20it/s]Loading weights:  26%|██▌       | 87/338 [00:01<00:03, 82.06it/s]Loading weights:  31%|███▏      | 106/338 [00:01<00:02, 89.28it/s]Loading weights:  36%|███▌      | 122/338 [00:01<00:02, 93.42it/s]Loading weights:  40%|████      | 136/338 [00:01<00:02, 91.02it/s]Loading weights:  44%|████▍     | 149/338 [00:02<00:01, 95.75it/s]Loading weights:  48%|████▊     | 161/338 [00:02<00:01, 98.10it/s]Loading weights:  54%|█████▍    | 183/338 [00:02<00:01, 116.95it/s]Loading weights:  58%|█████▊    | 197/338 [00:02<00:01, 105.16it/s]Loading weights:  62%|██████▏   | 209/338 [00:02<00:01, 95.09it/s] Loading weights:  68%|██████▊   | 231/338 [00:02<00:00, 114.12it/s]Loading weights:  72%|███████▏  | 244/338 [00:02<00:00, 108.17it/s]Loading weights:  76%|███████▌  | 256/338 [00:02<00:00, 106.99it/s]Loading weights:  79%|███████▉  | 268/338 [00:03<00:00, 108.66it/s]Loading weights:  83%|████████▎ | 281/338 [00:03<00:00, 111.37it/s]Loading weights:  90%|████████▉ | 303/338 [00:03<00:00, 138.50it/s]Loading weights:  94%|█████████▍| 318/338 [00:03<00:00, 133.29it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 96.19it/s] 
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:55,  1.43it/s]Loading weights:  19%|█▉        | 65/338 [00:00<00:02, 108.92it/s]Loading weights:  30%|██▉       | 101/338 [00:01<00:01, 131.28it/s]Loading weights:  38%|███▊      | 129/338 [00:01<00:01, 147.67it/s]Loading weights:  46%|████▌     | 154/338 [00:01<00:01, 154.94it/s]Loading weights:  52%|█████▏    | 176/338 [00:01<00:01, 154.38it/s]Loading weights:  58%|█████▊    | 196/338 [00:01<00:00, 151.81it/s]Loading weights:  65%|██████▍   | 219/338 [00:01<00:00, 163.22it/s]Loading weights:  70%|███████   | 238/338 [00:01<00:00, 159.44it/s]Loading weights:  76%|███████▌  | 257/338 [00:01<00:00, 152.64it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 167.74it/s]Loading weights:  88%|████████▊ | 297/338 [00:02<00:00, 166.31it/s]Loading weights:  93%|█████████▎| 315/338 [00:02<00:00, 168.46it/s]Loading weights:  99%|█████████▊| 333/338 [00:02<00:00, 167.76it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 142.03it/s]
 
-===== burst: exact 1.000  p95_ttft_ms 555.8  makespan_ms 3784.1  max_ttft_ms 555.8
-  b0    arrival      0.0  first     38.3  TTFT    38.3  last   3332.7  worst gap  189.8  exact True
-  b1    arrival      0.0  first    204.6  TTFT   204.6  last   3579.9  worst gap  204.2  exact True
-  b2    arrival      0.0  first    451.7  TTFT   451.7  last   3742.5  worst gap  191.3  exact True
-  b3    arrival      0.0  first    555.8  TTFT   555.8  last   3784.1  worst gap  201.9  exact True
-  counters: {'chunks': 11, 'steps': 34, 'decodes': 92}
+===== burst: exact 1.000  p95_ttft_ms 523.1  makespan_ms 2431.9  max_ttft_ms 523.1
+  b0    arrival      0.0  first     31.0  TTFT    31.0  last   2210.0  worst gap  161.5  exact True
+  b1    arrival      0.0  first    201.9  TTFT   201.9  last   2322.2  worst gap  163.6  exact True
+  b2    arrival      0.0  first    421.9  TTFT   421.9  last   2411.0  worst gap  148.2  exact True
+  b3    arrival      0.0  first    523.1  TTFT   523.1  last   2431.9  worst gap   91.9  exact True
+  counters: {'decodes': 92, 'chunks': 11, 'steps': 34}
   first 40 decisions (time ms, step, event, request, reason):
-    {'t_ms': 0.139, 'step': 0, 'ev': 'admit', 'rid': 'b0'}
-    {'t_ms': 0.151, 'step': 0, 'ev': 'admit', 'rid': 'b1'}
-    {'t_ms': 0.154, 'step': 0, 'ev': 'admit', 'rid': 'b2'}
-    {'t_ms': 0.156, 'step': 0, 'ev': 'admit', 'rid': 'b3'}
-    {'t_ms': 38.297, 'step': 0, 'ev': 'chunk', 'rid': 'b0', 'n': 128}
-    {'t_ms': 38.342, 'step': 0, 'ev': 'commit', 'rid': 'b0', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 77.517, 'step': 1, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
-    {'t_ms': 108.828, 'step': 2, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
-    {'t_ms': 141.139, 'step': 3, 'ev': 'commit', 'rid': 'b0', 'n': 2, 'why': 'starvation guard: junior overdue'}
-    {'t_ms': 172.734, 'step': 3, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
-    {'t_ms': 204.665, 'step': 4, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
-    {'t_ms': 204.709, 'step': 4, 'ev': 'commit', 'rid': 'b1', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 245.578, 'step': 5, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
-    {'t_ms': 289.033, 'step': 6, 'ev': 'commit', 'rid': 'b0', 'n': 3, 'why': 'starvation guard: junior overdue'}
-    {'t_ms': 321.492, 'step': 6, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
-    {'t_ms': 354.739, 'step': 7, 'ev': 'commit', 'rid': 'b1', 'n': 2, 'why': 'starvation guard: junior overdue'}
-    {'t_ms': 386.118, 'step': 7, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
-    {'t_ms': 418.708, 'step': 8, 'ev': 'commit', 'rid': 'b0', 'n': 4, 'why': 'starvation guard: junior overdue'}
-    {'t_ms': 451.727, 'step': 8, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
-    {'t_ms': 451.775, 'step': 8, 'ev': 'commit', 'rid': 'b2', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 490.737, 'step': 9, 'ev': 'chunk', 'rid': 'b3', 'n': 128}
-    {'t_ms': 524.236, 'step': 10, 'ev': 'commit', 'rid': 'b1', 'n': 3, 'why': 'starvation guard: junior overdue'}
-    {'t_ms': 555.802, 'step': 10, 'ev': 'chunk', 'rid': 'b3', 'n': 128}
-    {'t_ms': 555.844, 'step': 10, 'ev': 'commit', 'rid': 'b3', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 588.739, 'step': 11, 'ev': 'commit', 'rid': 'b0', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 621.555, 'step': 11, 'ev': 'commit', 'rid': 'b2', 'n': 2, 'why': 'gap clock: protected stream'}
-    {'t_ms': 653.779, 'step': 11, 'ev': 'commit', 'rid': 'b1', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 686.556, 'step': 11, 'ev': 'commit', 'rid': 'b3', 'n': 2, 'why': 'gap clock: protected stream'}
-    {'t_ms': 719.443, 'step': 12, 'ev': 'commit', 'rid': 'b0', 'n': 6, 'why': 'gap clock: protected stream'}
-    {'t_ms': 751.642, 'step': 12, 'ev': 'commit', 'rid': 'b2', 'n': 3, 'why': 'gap clock: protected stream'}
-    {'t_ms': 784.476, 'step': 12, 'ev': 'commit', 'rid': 'b1', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 817.574, 'step': 12, 'ev': 'commit', 'rid': 'b3', 'n': 3, 'why': 'gap clock: protected stream'}
-    {'t_ms': 855.461, 'step': 13, 'ev': 'commit', 'rid': 'b0', 'n': 7, 'why': 'gap clock: protected stream'}
-    {'t_ms': 889.273, 'step': 13, 'ev': 'commit', 'rid': 'b2', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 921.959, 'step': 13, 'ev': 'commit', 'rid': 'b1', 'n': 6, 'why': 'gap clock: protected stream'}
-    {'t_ms': 954.116, 'step': 13, 'ev': 'commit', 'rid': 'b3', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 986.643, 'step': 14, 'ev': 'commit', 'rid': 'b0', 'n': 8, 'why': 'gap clock: protected stream'}
-    {'t_ms': 1019.043, 'step': 14, 'ev': 'commit', 'rid': 'b2', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 1051.667, 'step': 14, 'ev': 'commit', 'rid': 'b1', 'n': 7, 'why': 'gap clock: protected stream'}
-    {'t_ms': 1084.128, 'step': 14, 'ev': 'commit', 'rid': 'b3', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 0.137, 'step': 0, 'ev': 'admit', 'rid': 'b0'}
+    {'t_ms': 0.15, 'step': 0, 'ev': 'admit', 'rid': 'b1'}
+    {'t_ms': 0.153, 'step': 0, 'ev': 'admit', 'rid': 'b2'}
+    {'t_ms': 0.155, 'step': 0, 'ev': 'admit', 'rid': 'b3'}
+    {'t_ms': 30.995, 'step': 0, 'ev': 'chunk', 'rid': 'b0', 'n': 128}
+    {'t_ms': 31.047, 'step': 0, 'ev': 'commit', 'rid': 'b0', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 69.281, 'step': 1, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
+    {'t_ms': 106.576, 'step': 2, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
+    {'t_ms': 129.724, 'step': 3, 'ev': 'commit', 'rid': 'b0', 'n': 2, 'why': 'starvation guard: junior overdue'}
+    {'t_ms': 165.27, 'step': 3, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
+    {'t_ms': 201.876, 'step': 4, 'ev': 'chunk', 'rid': 'b1', 'n': 128}
+    {'t_ms': 201.94, 'step': 4, 'ev': 'commit', 'rid': 'b1', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 243.303, 'step': 5, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
+    {'t_ms': 265.947, 'step': 6, 'ev': 'commit', 'rid': 'b0', 'n': 3, 'why': 'starvation guard: junior overdue'}
+    {'t_ms': 299.9, 'step': 6, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
+    {'t_ms': 324.604, 'step': 7, 'ev': 'commit', 'rid': 'b1', 'n': 2, 'why': 'starvation guard: junior overdue'}
+    {'t_ms': 361.37, 'step': 7, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
+    {'t_ms': 384.632, 'step': 8, 'ev': 'commit', 'rid': 'b0', 'n': 4, 'why': 'starvation guard: junior overdue'}
+    {'t_ms': 421.859, 'step': 8, 'ev': 'chunk', 'rid': 'b2', 'n': 128}
+    {'t_ms': 421.913, 'step': 8, 'ev': 'commit', 'rid': 'b2', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 463.432, 'step': 9, 'ev': 'chunk', 'rid': 'b3', 'n': 128}
+    {'t_ms': 488.163, 'step': 10, 'ev': 'commit', 'rid': 'b1', 'n': 3, 'why': 'starvation guard: junior overdue'}
+    {'t_ms': 523.134, 'step': 10, 'ev': 'chunk', 'rid': 'b3', 'n': 128}
+    {'t_ms': 523.2, 'step': 10, 'ev': 'commit', 'rid': 'b3', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 546.109, 'step': 11, 'ev': 'commit', 'rid': 'b0', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 570.087, 'step': 11, 'ev': 'commit', 'rid': 'b2', 'n': 2, 'why': 'gap clock: protected stream'}
+    {'t_ms': 593.441, 'step': 11, 'ev': 'commit', 'rid': 'b1', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 615.087, 'step': 11, 'ev': 'commit', 'rid': 'b3', 'n': 2, 'why': 'gap clock: protected stream'}
+    {'t_ms': 636.166, 'step': 12, 'ev': 'commit', 'rid': 'b0', 'n': 6, 'why': 'gap clock: protected stream'}
+    {'t_ms': 658.837, 'step': 12, 'ev': 'commit', 'rid': 'b2', 'n': 3, 'why': 'gap clock: protected stream'}
+    {'t_ms': 681.533, 'step': 12, 'ev': 'commit', 'rid': 'b1', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 702.591, 'step': 12, 'ev': 'commit', 'rid': 'b3', 'n': 3, 'why': 'gap clock: protected stream'}
+    {'t_ms': 723.188, 'step': 13, 'ev': 'commit', 'rid': 'b0', 'n': 7, 'why': 'gap clock: protected stream'}
+    {'t_ms': 745.766, 'step': 13, 'ev': 'commit', 'rid': 'b2', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 768.545, 'step': 13, 'ev': 'commit', 'rid': 'b1', 'n': 6, 'why': 'gap clock: protected stream'}
+    {'t_ms': 790.059, 'step': 13, 'ev': 'commit', 'rid': 'b3', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 810.847, 'step': 14, 'ev': 'commit', 'rid': 'b0', 'n': 8, 'why': 'gap clock: protected stream'}
+    {'t_ms': 833.29, 'step': 14, 'ev': 'commit', 'rid': 'b2', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 855.66, 'step': 14, 'ev': 'commit', 'rid': 'b1', 'n': 7, 'why': 'gap clock: protected stream'}
+    {'t_ms': 876.598, 'step': 14, 'ev': 'commit', 'rid': 'b3', 'n': 5, 'why': 'gap clock: protected stream'}
 
-===== pressure: exact 1.000  p95_ttft_ms 1671.0  makespan_ms 8847.7  max_ttft_ms 1671.0  p95_worst_gap_ms 330.2
-  s0    arrival      0.0  first     39.0  TTFT    39.0  last   8749.1  worst gap  289.5  exact True
-  s1    arrival      0.0  first     78.0  TTFT    78.0  last   8782.5  worst gap  301.6  exact True
-  s2    arrival      0.0  first    116.3  TTFT   116.3  last   8815.1  worst gap  315.6  exact True
-  s3    arrival      0.0  first    155.9  TTFT   155.9  last   8847.7  worst gap  330.2  exact True
-  p0    arrival    459.2  first   1321.7  TTFT   862.5  last   5685.5  worst gap  843.1  exact True
-  p1    arrival    459.2  first   2130.2  TTFT  1671.0  last   5964.3  worst gap  344.8  exact True
-  counters: {'chunks': 16, 'steps': 51, 'decodes': 218}
+===== pressure: exact 1.000  p95_ttft_ms 1626.3  makespan_ms 5377.3  max_ttft_ms 1626.3  p95_worst_gap_ms 153.8
+  s0    arrival      0.0  first     31.3  TTFT    31.3  last   5314.0  worst gap  152.3  exact True
+  s1    arrival      0.0  first     69.8  TTFT    69.8  last   5335.1  worst gap  152.0  exact True
+  s2    arrival      0.0  first    114.5  TTFT   114.5  last   5356.2  worst gap  153.1  exact True
+  s3    arrival      0.0  first    156.4  TTFT   156.4  last   5377.3  worst gap  153.8  exact True
+  p0    arrival    348.5  first   1152.0  TTFT   803.5  last   3485.2  worst gap  282.8  exact True
+  p1    arrival    348.5  first   1974.8  TTFT  1626.3  last   3923.5  worst gap  139.8  exact True
+  counters: {'decodes': 218, 'chunks': 16, 'steps': 51}
   first 40 decisions (time ms, step, event, request, reason):
-    {'t_ms': 0.53, 'step': 0, 'ev': 'admit', 'rid': 's0'}
-    {'t_ms': 0.541, 'step': 0, 'ev': 'admit', 'rid': 's1'}
-    {'t_ms': 0.543, 'step': 0, 'ev': 'admit', 'rid': 's2'}
-    {'t_ms': 0.545, 'step': 0, 'ev': 'admit', 'rid': 's3'}
-    {'t_ms': 39.436, 'step': 0, 'ev': 'chunk', 'rid': 's0', 'n': 128}
-    {'t_ms': 39.481, 'step': 0, 'ev': 'commit', 'rid': 's0', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 78.459, 'step': 1, 'ev': 'chunk', 'rid': 's1', 'n': 128}
-    {'t_ms': 78.502, 'step': 1, 'ev': 'commit', 'rid': 's1', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 116.699, 'step': 2, 'ev': 'chunk', 'rid': 's2', 'n': 128}
-    {'t_ms': 116.748, 'step': 2, 'ev': 'commit', 'rid': 's2', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 156.324, 'step': 3, 'ev': 'chunk', 'rid': 's3', 'n': 128}
-    {'t_ms': 156.369, 'step': 3, 'ev': 'commit', 'rid': 's3', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
-    {'t_ms': 189.41, 'step': 4, 'ev': 'commit', 'rid': 's0', 'n': 2, 'why': 'gap clock: protected stream'}
-    {'t_ms': 223.606, 'step': 4, 'ev': 'commit', 'rid': 's1', 'n': 2, 'why': 'gap clock: protected stream'}
-    {'t_ms': 257.002, 'step': 4, 'ev': 'commit', 'rid': 's2', 'n': 2, 'why': 'gap clock: protected stream'}
-    {'t_ms': 290.126, 'step': 4, 'ev': 'commit', 'rid': 's3', 'n': 2, 'why': 'gap clock: protected stream'}
-    {'t_ms': 325.764, 'step': 5, 'ev': 'commit', 'rid': 's0', 'n': 3, 'why': 'gap clock: protected stream'}
-    {'t_ms': 358.796, 'step': 5, 'ev': 'commit', 'rid': 's1', 'n': 3, 'why': 'gap clock: protected stream'}
-    {'t_ms': 393.343, 'step': 5, 'ev': 'commit', 'rid': 's2', 'n': 3, 'why': 'gap clock: protected stream'}
-    {'t_ms': 426.753, 'step': 5, 'ev': 'commit', 'rid': 's3', 'n': 3, 'why': 'gap clock: protected stream'}
-    {'t_ms': 459.666, 'step': 6, 'ev': 'commit', 'rid': 's0', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 494.147, 'step': 6, 'ev': 'commit', 'rid': 's1', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 527.861, 'step': 6, 'ev': 'commit', 'rid': 's2', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 560.96, 'step': 6, 'ev': 'commit', 'rid': 's3', 'n': 4, 'why': 'gap clock: protected stream'}
-    {'t_ms': 561.064, 'step': 7, 'ev': 'admit', 'rid': 'p0'}
-    {'t_ms': 561.067, 'step': 7, 'ev': 'admit', 'rid': 'p1'}
-    {'t_ms': 608.756, 'step': 7, 'ev': 'commit', 'rid': 's0', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 647.685, 'step': 7, 'ev': 'commit', 'rid': 's1', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 681.057, 'step': 7, 'ev': 'commit', 'rid': 's2', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 716.267, 'step': 7, 'ev': 'commit', 'rid': 's3', 'n': 5, 'why': 'gap clock: protected stream'}
-    {'t_ms': 756.694, 'step': 7, 'ev': 'chunk', 'rid': 'p0', 'n': 128}
-    {'t_ms': 790.216, 'step': 8, 'ev': 'commit', 'rid': 's0', 'n': 6, 'why': 'gap clock: protected stream'}
-    {'t_ms': 823.591, 'step': 8, 'ev': 'commit', 'rid': 's1', 'n': 6, 'why': 'gap clock: protected stream'}
-    {'t_ms': 857.12, 'step': 8, 'ev': 'commit', 'rid': 's2', 'n': 6, 'why': 'gap clock: protected stream'}
-    {'t_ms': 891.038, 'step': 8, 'ev': 'commit', 'rid': 's3', 'n': 6, 'why': 'gap clock: protected stream'}
-    {'t_ms': 923.429, 'step': 8, 'ev': 'chunk', 'rid': 'p0', 'n': 128}
-    {'t_ms': 956.226, 'step': 8, 'ev': 'chunk', 'rid': 'p0', 'n': 128}
-    {'t_ms': 989.258, 'step': 9, 'ev': 'commit', 'rid': 's0', 'n': 7, 'why': 'gap clock: protected stream'}
-    {'t_ms': 1021.899, 'step': 9, 'ev': 'commit', 'rid': 's1', 'n': 7, 'why': 'gap clock: protected stream'}
-    {'t_ms': 1055.056, 'step': 9, 'ev': 'commit', 'rid': 's2', 'n': 7, 'why': 'gap clock: protected stream'}
+    {'t_ms': 0.834, 'step': 0, 'ev': 'admit', 'rid': 's0'}
+    {'t_ms': 0.85, 'step': 0, 'ev': 'admit', 'rid': 's1'}
+    {'t_ms': 0.853, 'step': 0, 'ev': 'admit', 'rid': 's2'}
+    {'t_ms': 0.856, 'step': 0, 'ev': 'admit', 'rid': 's3'}
+    {'t_ms': 31.86, 'step': 0, 'ev': 'chunk', 'rid': 's0', 'n': 128}
+    {'t_ms': 31.962, 'step': 0, 'ev': 'commit', 'rid': 's0', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 70.453, 'step': 1, 'ev': 'chunk', 'rid': 's1', 'n': 128}
+    {'t_ms': 70.509, 'step': 1, 'ev': 'commit', 'rid': 's1', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 115.119, 'step': 2, 'ev': 'chunk', 'rid': 's2', 'n': 128}
+    {'t_ms': 115.169, 'step': 2, 'ev': 'commit', 'rid': 's2', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 157.013, 'step': 3, 'ev': 'chunk', 'rid': 's3', 'n': 128}
+    {'t_ms': 157.062, 'step': 3, 'ev': 'commit', 'rid': 's3', 'n': 1, 'why': 'TTFT clock: oldest prefill'}
+    {'t_ms': 179.351, 'step': 4, 'ev': 'commit', 'rid': 's0', 'n': 2, 'why': 'gap clock: protected stream'}
+    {'t_ms': 201.149, 'step': 4, 'ev': 'commit', 'rid': 's1', 'n': 2, 'why': 'gap clock: protected stream'}
+    {'t_ms': 222.463, 'step': 4, 'ev': 'commit', 'rid': 's2', 'n': 2, 'why': 'gap clock: protected stream'}
+    {'t_ms': 243.64, 'step': 4, 'ev': 'commit', 'rid': 's3', 'n': 2, 'why': 'gap clock: protected stream'}
+    {'t_ms': 264.944, 'step': 5, 'ev': 'commit', 'rid': 's0', 'n': 3, 'why': 'gap clock: protected stream'}
+    {'t_ms': 286.136, 'step': 5, 'ev': 'commit', 'rid': 's1', 'n': 3, 'why': 'gap clock: protected stream'}
+    {'t_ms': 307.081, 'step': 5, 'ev': 'commit', 'rid': 's2', 'n': 3, 'why': 'gap clock: protected stream'}
+    {'t_ms': 328.122, 'step': 5, 'ev': 'commit', 'rid': 's3', 'n': 3, 'why': 'gap clock: protected stream'}
+    {'t_ms': 349.147, 'step': 6, 'ev': 'commit', 'rid': 's0', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 370.016, 'step': 6, 'ev': 'commit', 'rid': 's1', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 391.024, 'step': 6, 'ev': 'commit', 'rid': 's2', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 412.092, 'step': 6, 'ev': 'commit', 'rid': 's3', 'n': 4, 'why': 'gap clock: protected stream'}
+    {'t_ms': 412.185, 'step': 7, 'ev': 'admit', 'rid': 'p0'}
+    {'t_ms': 412.189, 'step': 7, 'ev': 'admit', 'rid': 'p1'}
+    {'t_ms': 433.371, 'step': 7, 'ev': 'commit', 'rid': 's0', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 454.568, 'step': 7, 'ev': 'commit', 'rid': 's1', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 475.836, 'step': 7, 'ev': 'commit', 'rid': 's2', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 497.106, 'step': 7, 'ev': 'commit', 'rid': 's3', 'n': 5, 'why': 'gap clock: protected stream'}
+    {'t_ms': 534.233, 'step': 7, 'ev': 'chunk', 'rid': 'p0', 'n': 128}
+    {'t_ms': 557.418, 'step': 8, 'ev': 'commit', 'rid': 's0', 'n': 6, 'why': 'gap clock: protected stream'}
+    {'t_ms': 580.206, 'step': 8, 'ev': 'commit', 'rid': 's1', 'n': 6, 'why': 'gap clock: protected stream'}
+    {'t_ms': 602.271, 'step': 8, 'ev': 'commit', 'rid': 's2', 'n': 6, 'why': 'gap clock: protected stream'}
+    {'t_ms': 623.886, 'step': 8, 'ev': 'commit', 'rid': 's3', 'n': 6, 'why': 'gap clock: protected stream'}
+    {'t_ms': 657.881, 'step': 8, 'ev': 'chunk', 'rid': 'p0', 'n': 128}
+    {'t_ms': 681.862, 'step': 9, 'ev': 'commit', 'rid': 's0', 'n': 7, 'why': 'gap clock: protected stream'}
+    {'t_ms': 704.232, 'step': 9, 'ev': 'commit', 'rid': 's1', 'n': 7, 'why': 'gap clock: protected stream'}
+    {'t_ms': 725.932, 'step': 9, 'ev': 'commit', 'rid': 's2', 'n': 7, 'why': 'gap clock: protected stream'}
+    {'t_ms': 747.305, 'step': 9, 'ev': 'commit', 'rid': 's3', 'n': 7, 'why': 'gap clock: protected stream'}
