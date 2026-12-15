@@ -419,6 +419,15 @@ The graphs hold everything except attention (projections, MLP, norms, the final 
 
 ---
 
+**Round 4: the start-up gap.** Testing on 20 random traces on the T4 scored 34.6 of 40, all exact. The weakest traces were Pressure traces where all 5 requests arrive at the same instant. The first stream to finish prefill got its first token, then waited while the other four prefilled, so its gap was two chunks plus several decodes. The fix is about ordering. Requests that arrive together (within 50 ms) are a group. I run all their prefill chunks except the last one first, then the last chunks, so they all start streaming at about the same time. The total prefill work is the same, so the last first token comes no later. The simulator says +1.1 points on those 20 traces.
+
+```
+before:  [s0 chunk][s0 last] s0 token ... [s1 chunk][s1 chunk][s1 last] ... s0 waits
+after:   [s0 chunk][s1 chunk][s1 chunk] ... [s0 last][s1 last][s2 last] -> all stream together
+```
+
+---
+
 ## 13. Interview practice
 
 Try answering each aloud before reading the answer.

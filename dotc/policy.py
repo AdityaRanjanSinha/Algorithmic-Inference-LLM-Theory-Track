@@ -41,7 +41,11 @@ class TwoClockPolicy:
       2. Starvation guard: a junior that is about to wait longer than `factor x baseline rhythm`
          gets a decode (baseline rhythm = one decode per stream plus one chunk).
       3. TTFT clock: prefill chunks for the oldest-arrived request still in prefill. At least one chunk
-         per step; more only while the gap budget G allows.
+         per step; more only while the gap budget G allows. Requests that arrived together (within
+         `tie_ms` of the oldest) are a cohort: their non-final chunks run before any of their final
+         chunks, so they all start streaming at about the same time instead of the first starters
+         waiting behind their peers' prefill (the start-up gap). Total prefill work is unchanged, so the
+         cohort's last first token comes at about the same time. tie_ms < 0 turns this off.
       4. Slot clock: if requests are queued because all 8 slots are full, spend leftover budget on the
          active request closest to finishing (shortest remaining first) so a slot frees sooner.
       5. Juniors, longest-waiting first, while the budget allows.
@@ -55,8 +59,9 @@ class TwoClockPolicy:
     admit_mid_step = True
 
     def __init__(self, chunk_allowance: float = 1.0, min_chunks: int = 1, slot_freeing: bool = True,
-                 seniority: bool = True, junior_factor: float = 6.0, junior_alone_factor: float = 1.5,
-                 max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, name: str = "twoclock"):
+                 seniority: bool = True, junior_factor: float = 3.0, junior_alone_factor: float = 1.5,
+                 max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, tie_ms: float = 50.0,
+                 name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks
         self.slot_freeing = slot_freeing
@@ -65,13 +70,21 @@ class TwoClockPolicy:
         self.junior_alone_factor = junior_alone_factor
         self.max_step_ms = max_step_ms
         self.gap_floor_ms = gap_floor_ms
+        self.tie_ms = tie_ms
         self.name = name
         self.last = {}               # last step's decision inputs, for the trace / live check
 
-    @staticmethod
-    def _oldest_paid_prefill(eng):
+    def _oldest_paid_prefill(self, eng):
         pref = [r for r in eng.active if r.prefilling and eng.can_commit(r) and not eng.is_free("prefill", r)]
-        return min(pref, key=lambda r: (r.arrival_ms, r.seq)) if pref else None
+        if not pref:
+            return None
+        if self.tie_ms >= 0:
+            a0 = min(r.arrival_ms for r in pref)
+            cohort = [r for r in pref if r.arrival_ms <= a0 + self.tie_ms]
+            early = [r for r in cohort if len(r.prompt) - r.pos > 128]
+            if early:
+                return min(early, key=lambda r: (r.arrival_ms, r.seq))
+        return min(pref, key=lambda r: (r.arrival_ms, r.seq))
 
     def _free_work(self, eng):
         progress = True

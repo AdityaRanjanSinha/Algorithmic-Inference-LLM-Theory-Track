@@ -90,6 +90,12 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - 10 random Burst + 10 random Pressure traces, held-out seeds 100-109, 3 runs each, random token ids: all exact. Mean 17.90/20 Burst + 16.67/20 Pressure = 34.57/40 latency points. Simulator with the measured costs predicted 18.06 and 14.38.
 - Short of 2x: Burst with 1 request or sparse arrivals (nothing to schedule; TTFT = prefill time). Pressure where all 5 requests arrive together at t=0 (worst gap 155-220 ms in the start-up phase, when streams that already have a token wait behind two chunks of other streams).
 
+### Round 4 (15 Dec): fix for the start-up gap
+- Cause (simulator reproduces it): when all requests arrive together, nobody is "established", so the first stream to get a token is a junior and waits while the others prefill (two chunks plus decodes between its tokens).
+- Fix: requests that arrive within 50 ms of each other are a cohort; their non-final chunks run before any final chunk, so they start streaming together. Also junior_factor 6 -> 3 (`bench/tune_graphs.py`, baseline at eager costs, optimized at graph costs).
+- Simulator: tuning seeds 35.43 -> 36.12 of 40; held-out seeds 100-159: 36.19; the same 10+10 traces as the T4 rehearsal: 32.85 -> 33.99 (all from Pressure). Public pair stays 40/40. Remaining Pressure gap is about one decode round of all 5 streams plus a chunk: without batching, decode cost sets this floor.
+- Tried and rejected: treating simultaneous arrivals as protected peers (lower score; it delays Burst TTFT).
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**
