@@ -54,7 +54,7 @@ def get_graphs(model, device, capture):
     return _GRAPHS[key]
 
 
-PARTIAL_MEM_BUDGET_MIB = 3000      # stop capturing more chunk lengths beyond this much extra GPU memory
+PARTIAL_MEM_BUDGET_MIB = 4600      # stop capturing more chunk lengths beyond this much extra GPU memory
 
 
 def build_partial(model, device, seg1, lengths=range(1, 128)):
