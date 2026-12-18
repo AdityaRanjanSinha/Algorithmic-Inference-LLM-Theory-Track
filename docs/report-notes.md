@@ -106,9 +106,11 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 ### Round 5 (15 Dec): CPU/GPU overlap, measured and rejected
 - Pipelined token readback (queue the next forward before reading the previous token; vLLM async output processing, SGLang/TensorRT-LLM overlap schedulers). Exact on the T4 (ALL EXACT), but decode 19.31 -> 18.90 ms only: after graphs the decode is GPU-bound. Random traces 36.41 vs 36.64 (no gain); Pressure gaps slightly worse from commit jitter. Off by default. Details: docs/research-what-is-left.md, results/pipeline_experiment/.
 
-### Round 6 (18 Dec): seniority tiers [T4 pending]
+### Round 6 (18 Dec): seniority tiers (T4 confirmed, commit 1340286)
 - Only streams that arrived within 50 ms of the oldest decoding stream are protected; later arrivals decode in the leftover budget (starvation guard still applies). Uses observed arrival times only.
 - Simulator at measured T4 costs: 36.19 -> 37.74/40 on held-out seeds 100-159 (Pressure 17.12 -> 18.48), similar on two other seed sets, no guard failures, public 40/40.
+- T4: random traces 36.64 -> **37.59/40** (Burst 18.64, Pressure 18.95), all exact; public pair 40/40 (Burst p95 TTFT 8552 -> 2772 ms, Pressure worst gap 397.8 -> 140.8 ms), 18/18 runs exact. Previous results in results/before_tiers/.
+- Partial-chunk graph probe (results/partial_chunk_probe_log.txt): exact at n = 1, 7, 33, 64, 100, 127; plain 34-46 ms vs graph 18-31 ms; capture ~0.1 s and 17-88 MiB per length.
 - Worst-gap floor argument for the remaining Pressure traces: >= one chunk + 4 decodes (about 121 ms). See docs/research-what-is-left.md.
 
 ## 4. Analysis (pick one win and one limit)
