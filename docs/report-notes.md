@@ -106,6 +106,11 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 ### Round 5 (15 Dec): CPU/GPU overlap, measured and rejected
 - Pipelined token readback (queue the next forward before reading the previous token; vLLM async output processing, SGLang/TensorRT-LLM overlap schedulers). Exact on the T4 (ALL EXACT), but decode 19.31 -> 18.90 ms only: after graphs the decode is GPU-bound. Random traces 36.41 vs 36.64 (no gain); Pressure gaps slightly worse from commit jitter. Off by default. Details: docs/research-what-is-left.md, results/pipeline_experiment/.
 
+### Round 6 (18 Dec): seniority tiers [T4 pending]
+- Only streams that arrived within 50 ms of the oldest decoding stream are protected; later arrivals decode in the leftover budget (starvation guard still applies). Uses observed arrival times only.
+- Simulator at measured T4 costs: 36.19 -> 37.74/40 on held-out seeds 100-159 (Pressure 17.12 -> 18.48), similar on two other seed sets, no guard failures, public 40/40.
+- Worst-gap floor argument for the remaining Pressure traces: >= one chunk + 4 decodes (about 121 ms). See docs/research-what-is-left.md.
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**

@@ -49,3 +49,51 @@ So almost all of the remaining score is decode speed.
 - TensorRT-LLM overlap scheduler: https://nvidia.github.io/TensorRT-LLM/latest/features/overlap-scheduler.html
 - vLLM CUDA graphs design: https://docs.vllm.ai/en/latest/design/cuda_graphs/
 - PyTorch SDPA tutorial (kernel selection by GPU): https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html
+
+---
+
+# Deep pass (18 Dec 2026): everything checked, ranked
+
+Method: re-read the brief and scoring rules line by line, measured where each lost point comes from (simulator at the T4's measured costs, 60 held-out traces per family, plus the T4 logs), then searched the literature in three rounds (scheduling, exact speed-ups, newer speculative/deterministic serving) and tested each candidate in the simulator or against the T4 data before ranking it.
+
+## What the rules allow (and forbid) that matters here
+- Allowed: admission order of our own choosing ("admit up to eight"), scheduling on each arrived request's length and output budget, observed queue and cache state, prefix reuse within a replay, compiled code and graphs kept across replays.
+- Forbidden: buffering ready output ("emit as soon as host-ready"), inferring cohort/family from ids or release patterns, reading future arrivals, reusing prompt state across trials. (So detecting "this is a Pressure trace" is out, and our round-5 pipelined readback, which emitted one forward late, was also close to the "buffering" line: it stays off.)
+- 30 of the 100 points are not latency: report 20, live check 10.
+
+## Where the remaining latency points are lost (simulator, held-out seeds 100-159)
+- Pressure traces with 4 steady streams and 1 newcomer at offset 0: worst gap 123-151 ms vs baseline ~180 ms. Floor for any schedule that keeps exact single-request forwards: a prefill chunk c lies inside one gap of every steady stream, and the 4 streams' next tokens after it are serial, so worst gap >= c + 4d = 34 + 4 x 21.8 = 121 ms. These traces are already at the floor (max ~1.5x of baseline).
+- Pressure traces where newcomers keep decoding alongside the steady streams: here the newcomers' decodes sat in every steady round. **Fixable** (below).
+- Burst traces with 1-3 requests: first-token time is just prefill time; the only lever is a faster (exact) prefill, mainly the partial last chunk.
+
+## Ranked candidates
+
+| # | Idea | Source | Exact? | Measured / simulated effect | Verdict |
+|---|---|---|---|---|---|
+| 1 | **Seniority tiers**: only the oldest-arriving streams are protected; later arrivals decode in leftover budget | FCFS/aging in fairness schedulers (Token Latency Fairness 2026; Aging in chunked-prefill scheduling 2026) | Yes (scheduling only) | Sim: 36.19 -> **37.74**/40 (seeds 100-159), 36.4 -> 37.9 (0-59), 36.3 -> 37.8 (200-299); no guard failures; public 40/40 | **Built (round 6), needs T4 run** |
+| 2 | CUDA graphs for partial prefill chunks (lengths 1-127) | vLLM piecewise graphs | Must be checked bitwise per length | Helps 1-3 request bursts and the newcomers' last chunk; needs 127 captured shapes during warmup | **T4 probe added** (notebook step 13) before building |
+| 3 | Shorter steps so new arrivals are seen sooner (arrivals are only delivered between steps) | Brief: "delivery at the next driver step counts in TTFT" | Yes | Worst request's delivery delay is 0-110 ms in sim; matters only for small sparse bursts | Possible small gain; not built |
+| 4 | Shortest-job-first admission (output budget is known) | SRPT/learning-to-rank schedulers (Fu et al. NeurIPS 2024; TRAIL) | Yes | Sim: Burst unchanged (big bursts already capped at 20), Pressure -0.16 | Rejected |
+| 5 | Python GC freeze to remove pauses | vLLM gc utilities | Yes | T4 logs: worst steady gaps are 142-148 ms with next-largest within 5 ms, i.e. structural, no GC spikes | Not needed |
+| 6 | Overlap CPU and GPU work (pipelined readback) | vLLM async output, SGLang/TensorRT-LLM overlap | Yes | T4: 19.31 -> 18.90 ms, Pressure jitter worse | Rejected (round 5) |
+| 7 | Concurrent streams / nano-batching (decode beside prefill) | NanoFlow (OSDI 2025) | NanoFlow splits batches (new shapes): no. Two unchanged kernels on two CUDA streams: only if cuBLAS stays deterministic per stream | T4 chunk is GPU-bound (~30 ms of compute), decode GPU-bound too: little idle hardware to overlap on 40 SMs; high engineering risk | Not pursued |
+| 8 | Batching, speculative decoding (draft model, prompt lookup, EAGLE-style) | Leviathan 2023 etc. | No: 5-9 of 192 prompts flipped on the T4 | Rejected (measured) |
+| 9 | Batch-invariant / deterministic kernels; verified-speculation determinism | Thinking Machines 2025; SGLang deterministic mode; LLM-42 (2026); SamePath (2026) | Deterministic only against their own fixed path, not against the oracle's standard kernels | Rejected |
+| 10 | Logits only for the last position of a chunk | Common serving trick | No: lm_head M=1 vs M=128 is not bitwise equal (T4 probe) | Rejected |
+| 11 | Faster kernels, fused QKV, other attention backends, TF32/reduced-precision flags | Various | No: different kernels, different rounding | Rejected |
+| 12 | Detect the Pressure family and trade Burst slack for Pressure gaps | Score-cap reasoning | Exact, but forbidden by the brief | Rejected |
+
+## Non-latency points (30 of 100) - cheapest remaining points
+- Report (20): each of the four checks needs concrete evidence. We have: a rerunnable command (README), a one-mechanism ablation (two-clock scheduler off, everything else equal), counters and decision traces (`counters`, `decision_trace` in practice.json), and several measured negative results (batching flips, pipelined readback) for "limits".
+- Live check (10): `bench/live_check.py` prints timestamps and the scheduler's reasons for a mini-trace like the judges'; rehearse explaining one decision (for example a `gap clock` vs `TTFT clock` line) and one counter.
+
+## Additional sources (deep pass)
+- Fu et al., Efficient LLM Scheduling by Learning to Rank, NeurIPS 2024: https://neurips.cc/virtual/2024/poster/93127
+- Jumping the Line: Exploiting Length Predictions in LLM Scheduling (2026): https://arxiv.org/html/2610.03430
+- VelServe: Taming Decode Jitters with Tail-Calibrated Scheduling (2026): https://arxiv.org/pdf/2611.18392
+- Fairness-Aware and Latency-Controllable Scheduling for Chunked-Prefill LLM Serving (2026): https://arxiv.org/pdf/2606.09061
+- Token Latency Fairness: Performance Isolation for Multi-Tenant LLM Serving (2026): https://arxiv.org/html/2609.18112
+- NanoFlow, OSDI 2025: https://arxiv.org/abs/2408.12757
+- LLM-42: Determinism with Verified Speculation (2026): https://arxiv.org/html/2601.17768
+- SGLang deterministic inference: https://lmsys.org/blog/2025-09-22-sglang-deterministic/
+- vLLM GC utilities: https://docs.vllm.ai/en/v0.31.0/api/vllm/utils/gc_utils/

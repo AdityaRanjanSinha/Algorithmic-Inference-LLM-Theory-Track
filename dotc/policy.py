@@ -50,6 +50,11 @@ class TwoClockPolicy:
          active request closest to finishing (shortest remaining first) so a slot frees sooner.
       5. Juniors, longest-waiting first, while the budget allows.
 
+    Seniority tiers: among decoding streams, only those that arrived within `tier_ms` of the oldest one
+    are protected, so streams that arrived later never lengthen the senior streams' rounds (they decode in
+    the leftover budget, with the starvation guard as a backstop). Uses only observed arrival times.
+    tier_ms < 0 turns this off.
+
     Gap budget G = protected decode round + one chunk: no protected stream should wait longer than one
     round of its peers plus one prefill chunk. Costs come from the executor's online timing estimates,
     so the budget adapts to the machine. With no stream running, a step may prefill for up to
@@ -61,7 +66,7 @@ class TwoClockPolicy:
     def __init__(self, chunk_allowance: float = 1.0, min_chunks: int = 1, slot_freeing: bool = True,
                  seniority: bool = True, junior_factor: float = 3.0, junior_alone_factor: float = 1.5,
                  max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, tie_ms: float = 50.0,
-                 name: str = "twoclock"):
+                 tier_ms: float = 50.0, name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks
         self.slot_freeing = slot_freeing
@@ -71,6 +76,7 @@ class TwoClockPolicy:
         self.max_step_ms = max_step_ms
         self.gap_floor_ms = gap_floor_ms
         self.tie_ms = tie_ms
+        self.tier_ms = tier_ms
         self.name = name
         self.last = {}               # last step's decision inputs, for the trace / live check
 
@@ -109,6 +115,12 @@ class TwoClockPolicy:
         established = [r for r in decoders if r.first_commit_ms < cut]
         horizon = max((r.arrival_ms for r in established), default=-math.inf)
         protected = [r for r in decoders if r in established or r.arrival_ms <= horizon]
+        if self.tier_ms >= 0 and protected:
+            # Seniority tiers: only the oldest arrivals (within tier_ms of the oldest protected stream) are
+            # protected; later arrivals are juniors even after their own prefill is done. They still progress
+            # (junior budget and starvation guard) but no longer lengthen every round of the senior streams.
+            a0 = min(r.arrival_ms for r in protected)
+            protected = [r for r in protected if r.arrival_ms <= a0 + self.tier_ms]
         return protected, [r for r in decoders if r not in protected]
 
     def plan(self, eng):

@@ -23,7 +23,7 @@ traces=[("burst",random_burst(s)) for s in seeds]+[("pressure",random_pressure(s
 pb,pp=synthetic_public(); pub=[("burst",pb),("pressure",pp)]
 base=[run(fx,BaselinePolicy(),False,EAGER,f) for f,fx in traces]
 pbase=[run(fx,BaselinePolicy(),False,EAGER,f) for f,fx in pub]
-GRID=dict(tie_ms=[-1.0,0.0,50.0,200.0],junior_alone_factor=[1.0,1.5],junior_factor=[3.0,6.0])
+GRID=dict(tier_ms=[-1.0,0.0,50.0,500.0],junior_factor=[3.0,6.0])
 out=[]
 for vals in itertools.product(*GRID.values()):
     kw=dict(zip(GRID,vals))
@@ -33,5 +33,5 @@ for vals in itertools.product(*GRID.values()):
     pu=sum(trace_points([b]*3,[run(fx,TwoClockPolicy(**kw),True,GRAPH,f)]*3,f)[0] for (f,fx),b in zip(pub,pbase))
     out.append((statistics.mean(pts["burst"])+statistics.mean(pts["pressure"]),statistics.mean(pts["burst"]),statistics.mean(pts["pressure"]),fails,pu,kw))
 for o in sorted(out,key=lambda o:-o[0])[:8]: print(f"{o[0]:6.2f} B{o[1]:6.2f} P{o[2]:6.2f} fails {o[3]} pub {o[4]:5.2f} {o[5]}")
-d=[o for o in out if o[5]==dict(tie_ms=50.0,junior_alone_factor=1.5,junior_factor=3.0)][0]
+d=[o for o in out if o[5]==dict(tier_ms=50.0,junior_factor=3.0)][0]
 print("new default:",f"{d[0]:6.2f} B{d[1]:6.2f} P{d[2]:6.2f} fails {d[3]} pub {d[4]:5.2f}")
