@@ -35,7 +35,7 @@ from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb, eager
 class SegmentedForward:
     """One Qwen2 forward for a single request and a fixed number of new tokens n (1 for decode, 128 for a chunk)."""
 
-    def __init__(self, model, n: int, device: str, capture: bool):
+    def __init__(self, model, n: int, device: str, capture: bool, pool=None):
         self.model = model
         self.n = n
         self.device = device
@@ -58,6 +58,7 @@ class SegmentedForward:
         self.v = [None] * self.L
         self.h = [None] * (self.L + 1)
         self.graphs = None
+        self.pool = pool          # shared CUDA-graph memory pool (graphs are only ever replayed one at a time)
         if self.capture:
             self._capture()
 
@@ -128,7 +129,7 @@ class SegmentedForward:
         graphs = []
         for s in range(self.L + 1):
             g = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(g):
+            with torch.cuda.graph(g, pool=self.pool):
                 self._segment(s)
             graphs.append(g)
         torch.cuda.synchronize()
@@ -191,3 +192,31 @@ def self_check(model, device, seg1: SegmentedForward | None, seg128: SegmentedFo
                 mine = model(input_ids=tok, past_key_values=mine, use_cache=True).past_key_values
             tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
     return result
+
+
+@torch.inference_mode()
+def check_partial(model, device, seg: SegmentedForward, seed=0) -> bool:
+    """Bitwise check of a partial-chunk SegmentedForward (n < 128 tokens) against the plain transformers forward:
+    once as the first chunk of a prompt (empty cache) and once after a 128-token chunk. Logits and cache."""
+    from transformers import DynamicCache
+    vocab = model.config.vocab_size
+    g = torch.Generator().manual_seed(seed + seg.n)
+    prefix = torch.randint(1, vocab, (128,), generator=g).tolist()
+    piece = torch.randint(1, vocab, (seg.n,), generator=g).tolist()
+
+    def copy(c):
+        return DynamicCache(ddp_cache_data=[(l.keys, l.values) for l in c.layers])
+
+    base = model(input_ids=torch.tensor([prefix], device=device), use_cache=True).past_key_values
+    for use_prefix in (False, True):
+        ref = copy(base) if use_prefix else None
+        out = model(input_ids=torch.tensor([piece], device=device), past_key_values=ref, use_cache=True)
+        mine = copy(base) if use_prefix else DynamicCache(config=model.config)
+        _, logits = seg.run(mine, piece, 128 if use_prefix else 0)
+        if not torch.equal(logits, out.logits):
+            return False
+        for li in range(len(mine.layers)):
+            if not (torch.equal(mine.layers[li].keys, out.past_key_values.layers[li].keys)
+                    and torch.equal(mine.layers[li].values, out.past_key_values.layers[li].values)):
+                return False
+    return True

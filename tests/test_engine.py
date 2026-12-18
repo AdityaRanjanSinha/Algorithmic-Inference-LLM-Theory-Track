@@ -165,3 +165,39 @@ def test_pipelined_commits_exact_and_in_contract():
         assert got["token_ids"] == want
         assert not eng._pending
         assert all(t is not None for r in eng.active for t in r.tokens)
+
+
+def test_partial_chunk_segments_exact():
+    """Segmented forwards for partial chunks (n < 128) match transformers bit for bit, and an engine that
+    uses them for every last chunk still matches the oracle."""
+    import torch
+    from bench.driver import WallClock, replay
+    from dotc.engine import Engine
+    from dotc.graphs import SegmentedForward, check_partial
+    from dotc.model_ops import RealExecutor
+    from dotc.oracle import oracle_for_fixture
+    from dotc.policy import TwoClockPolicy
+    from tests.helpers import random_fixture, tiny_qwen
+    for dtype in (torch.float32, torch.bfloat16):
+        model = tiny_qwen(dtype)
+        for n in (1, 5, 72, 127):
+            assert check_partial(model, "cpu", SegmentedForward(model, n, "cpu", False))
+    model = tiny_qwen(torch.float32)
+    ex = RealExecutor(model, "cpu", graphs=True)
+    ex.partial = {n: SegmentedForward(model, n, "cpu", False) for n in range(1, 128)}
+    used = []
+    orig = SegmentedForward.run
+
+    def spy(self, cache, ids, start):
+        used.append(self.n)
+        return orig(self, cache, ids, start)
+    SegmentedForward.run = spy
+    try:
+        for seed in range(3):
+            fx = random_fixture(seed)
+            want = oracle_for_fixture(model, "cpu", fx)
+            got = replay(fx, Engine(ex, TwoClockPolicy()), WallClock())
+            assert got["token_ids"] == want
+    finally:
+        SegmentedForward.run = orig
+    assert any(1 < n < 128 for n in used)

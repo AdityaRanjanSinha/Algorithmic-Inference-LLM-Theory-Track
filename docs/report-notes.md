@@ -113,6 +113,10 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - Partial-chunk graph probe (results/partial_chunk_probe_log.txt): exact at n = 1, 7, 33, 64, 100, 127; plain 34-46 ms vs graph 18-31 ms; capture ~0.1 s and 17-88 MiB per length.
 - Worst-gap floor argument for the remaining Pressure traces: >= one chunk + 4 decodes (about 121 ms). See docs/research-what-is-left.md.
 
+### Round 7 (18 Dec): graphs for partial prefill chunks [T4 pending]
+- Every prompt whose length is not a multiple of 128 ends with a shorter chunk, which ran on the plain (launch-bound) path: 34-46 ms on the T4 vs 18-31 ms as a graph (probe). Now graphs are captured for all lengths 1-127 during warmup, sharing one memory pool (graphs are replayed one at a time, so their temporaries can share memory), each kept only if a bitwise check against transformers passes (empty cache and after a 128-token chunk). Memory budget 3 GB; DOTC_PARTIAL=0 turns it off.
+- CPU tests: segmented partial forwards equal transformers bitwise for n = 1, 5, 72, 127 (fp32, bf16); engine with partial segments matches the oracle.
+
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**

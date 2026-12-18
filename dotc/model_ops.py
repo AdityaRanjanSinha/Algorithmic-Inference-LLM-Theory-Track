@@ -22,7 +22,7 @@ import os
 import torch
 from transformers import DynamicCache
 
-from .graphs import SegmentedForward, self_check
+from .graphs import SegmentedForward, check_partial, self_check
 
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
@@ -43,10 +43,45 @@ def get_graphs(model, device, capture):
         except Exception as e:                      # any failure: fall back to the plain forward
             seg1 = seg128 = None
             status = {"decode": False, "chunk": False, "error": repr(e)[:300]}
+        partial = {}
+        if capture and status.get("decode") and status.get("chunk") and os.environ.get("DOTC_PARTIAL", "1") != "0":
+            partial, pstat = build_partial(model, device, seg1)
+            status.update(pstat)
         _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
                             seg128=seg128 if status.get("chunk") else None,
+                            partial=partial,
                             status=dict(status, captured=bool(capture)))
     return _GRAPHS[key]
+
+
+PARTIAL_MEM_BUDGET_MIB = 3000      # stop capturing more chunk lengths beyond this much extra GPU memory
+
+
+def build_partial(model, device, seg1, lengths=range(1, 128)):
+    """Graphs for the shorter last prefill chunk of a prompt (1..127 tokens), all sharing one memory pool.
+    Each length is kept only if check_partial finds it bit-for-bit equal to the plain forward; any failure,
+    or running past the memory budget, leaves the remaining lengths on the plain forward."""
+    import time as _t
+    t0, partial, failed = _t.time(), {}, []
+    m0 = torch.cuda.memory_allocated() if str(device).startswith("cuda") else 0
+    pool = torch.cuda.graph_pool_handle() if str(device).startswith("cuda") else None
+    for n in lengths:
+        try:
+            seg = seg1 if n == 1 else SegmentedForward(model, n, device, True, pool=pool)
+            if check_partial(model, device, seg):
+                partial[n] = seg
+            else:
+                failed.append(n)
+        except Exception as e:                      # e.g. out of memory: keep what we have
+            failed.append(n)
+            torch.cuda.empty_cache()
+            if "out of memory" in repr(e).lower():
+                break
+        if (torch.cuda.memory_allocated() - m0) / 2 ** 20 > PARTIAL_MEM_BUDGET_MIB:
+            break
+    extra = (torch.cuda.memory_allocated() - m0) / 2 ** 20 if str(device).startswith("cuda") else 0
+    return partial, dict(partial_lengths=len(partial), partial_failed=failed[:20],
+                         partial_mib=round(extra), partial_build_s=round(_t.time() - t0, 1))
 
 
 def _ctx(cache):
@@ -68,10 +103,12 @@ class RealExecutor:
         if graphs is None:
             graphs = self.cuda and os.environ.get("DOTC_GRAPHS", "1") != "0"
         self.seg1 = self.seg128 = None
+        self.partial = {}
         self.graph_status = {"enabled": False}
         if graphs:
             gr = get_graphs(model, device, capture=self.cuda)
             self.seg1, self.seg128 = gr["seg1"], gr["seg128"]
+            self.partial = gr.get("partial", {})
             self.graph_status = dict(gr["status"], enabled=True)
         if pipeline is None:
             pipeline = self.cuda and os.environ.get("DOTC_PIPELINE", "0") == "1"
@@ -164,10 +201,11 @@ class RealExecutor:
     def prefill(self, cache, ids):
         t = self.now()
         ev0 = self._start()
-        if self.seg128 is not None and len(ids) == 128:
+        seg = self.seg128 if len(ids) == 128 else self.partial.get(len(ids))
+        if seg is not None:
             if cache is None:
                 cache = DynamicCache(config=self.model.config)     # what the model creates itself
-            tok, _ = self.seg128.run(cache, ids, cache.get_seq_length())
+            tok, _ = seg.run(cache, ids, cache.get_seq_length())
             tok = tok.clone()                                      # the graph's buffer is reused next call
             out_cache = cache
         else:
