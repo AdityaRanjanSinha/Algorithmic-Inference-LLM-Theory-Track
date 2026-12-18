@@ -80,7 +80,7 @@ def calibrate(model, device, seg1, seg128, reps=3):
     return {k: round(v, 2) for k, v in out.items()}
 
 
-PARTIAL_MEM_BUDGET_MIB = 4600      # stop capturing more chunk lengths beyond this much extra GPU memory
+PARTIAL_MEM_BUDGET_MIB = 4800      # stop capturing beyond this much extra GPU memory (T4, 18 Dec: 124 lengths = 4655 MiB)
 
 
 def build_partial(model, device, seg1, lengths=range(1, 128)):

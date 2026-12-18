@@ -78,13 +78,8 @@ def main():
     else:
         assert torch.cuda.is_available(), "run on a Colab T4 (Runtime > Change runtime type > T4 GPU)"
         device = "cuda"
-        if not Path(args.inputs).exists():                  # one command: tokenise the public traces if needed
-            from transformers import AutoTokenizer
-            from bench.prepare_inputs import PUBLIC_DATA, prepare
-            tok = AutoTokenizer.from_pretrained(TARGET, revision=TARGET_REVISION)
-            Path(args.inputs).write_text(json.dumps(prepare(json.loads(PUBLIC_DATA.read_text(encoding="utf-8")), tok),
-                                                    indent=2) + "\n", encoding="utf-8")
-            print("wrote", args.inputs, flush=True)
+        from bench.prepare_inputs import ensure          # one command: tokenise the public traces if needed
+        ensure(args.inputs)
         model, eos = load_target(device)
         data = json.loads(Path(args.inputs).read_text())
         burst, pressure = data["burst"], data["pressure"]

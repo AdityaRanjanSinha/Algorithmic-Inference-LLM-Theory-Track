@@ -1,0 +1,68 @@
+{
+ "gpu": "Tesla T4",
+ "self_check": {
+  "decode": true,
+  "chunk": true
+ },
+ "modes": {
+  "sequential": {
+   "exact": true,
+   "round_ms_median": 116.23,
+   "worst_gap_ms_median": 118.27,
+   "round_ms": [
+    121.35,
+    114.95,
+    115.67,
+    116.23,
+    117.14,
+    121.68
+   ]
+  },
+  "concurrent, equal priority": {
+   "exact": true,
+   "round_ms_median": 113.81,
+   "worst_gap_ms_median": 119.83,
+   "round_ms": [
+    115.99,
+    112.3,
+    111.94,
+    113.18,
+    116.06,
+    120.61
+   ]
+  },
+  "concurrent, decode stream high priority": {
+   "exact": true,
+   "round_ms_median": 116.87,
+   "worst_gap_ms_median": 124.06,
+   "round_ms": [
+    123.65,
+    115.69,
+    117.53,
+    116.2,
+    117.71,
+    133.07
+   ]
+  },
+  "concurrent, chunk from a helper thread": {
+   "exact": true,
+   "round_ms_median": 119.35,
+   "worst_gap_ms_median": 125.68,
+   "round_ms": [
+    124.53,
+    116.97,
+    117.82,
+    120.53,
+    122.35,
+    129.87
+   ]
+  }
+ },
+ "verdict": {
+  "sequential_round_ms": 116.23,
+  "best_concurrent": "concurrent, equal priority",
+  "best_round_ms": 113.81,
+  "saving_pct": 2.1,
+  "all_exact": true
+ }
+}

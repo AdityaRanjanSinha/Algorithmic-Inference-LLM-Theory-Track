@@ -61,9 +61,10 @@ def load_trace(path, family=None):
 
 class LiveSession:
     def __init__(self, inputs="public-inputs.json"):
+        from bench.prepare_inputs import ensure
         from bench.run_practice import load_target
         t = time.time()
-        self.inputs = inputs
+        self.inputs = str(ensure(inputs))
         model, eos = load_target("cuda")
         self.model = model
         self.ctx = SimpleNamespace(target=model, device="cuda", eos_id=eos, max_active=8)

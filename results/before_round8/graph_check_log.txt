@@ -1,0 +1,12 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<06:54,  1.23s/it]Loading weights:  23%|██▎       | 77/338 [00:01<00:03, 75.97it/s]Loading weights:  32%|███▏      | 108/338 [00:01<00:02, 84.73it/s]Loading weights:  38%|███▊      | 130/338 [00:01<00:02, 99.98it/s]Loading weights:  45%|████▍     | 151/338 [00:01<00:01, 106.00it/s]Loading weights:  50%|█████     | 169/338 [00:02<00:01, 115.78it/s]Loading weights:  55%|█████▌    | 187/338 [00:02<00:01, 119.94it/s]Loading weights:  61%|██████    | 207/338 [00:02<00:01, 125.41it/s]Loading weights:  66%|██████▌   | 223/338 [00:02<00:00, 128.80it/s]Loading weights:  72%|███████▏  | 243/338 [00:02<00:00, 138.61it/s]Loading weights:  77%|███████▋  | 259/338 [00:02<00:00, 136.10it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 151.04it/s]Loading weights:  88%|████████▊ | 296/338 [00:02<00:00, 146.85it/s]Loading weights:  93%|█████████▎| 315/338 [00:03<00:00, 142.87it/s]Loading weights:  98%|█████████▊| 330/338 [00:03<00:00, 131.87it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 105.51it/s]
+graph build + self-check: 30.3 s -> {'decode': True, 'chunk': True, 'partial_lengths': 98, 'partial_failed': [], 'partial_mib': 3004, 'partial_build_s': 27.9, 'captured': True, 'enabled': True}
+plain transformers   decode  43.67 ms   128-token chunk  42.03 ms
+piecewise graphs     decode  19.24 ms   128-token chunk  29.53 ms
+b0: exact
+b1: exact
+b2: exact
+b3: exact
+b4: exact
+b5: exact
+ALL EXACT

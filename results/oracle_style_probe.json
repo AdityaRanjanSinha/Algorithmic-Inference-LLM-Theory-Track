@@ -1,0 +1,12 @@
+{
+ "prompts": 1000,
+ "last_row_bits_differ": 997,
+ "first_token_flips": 0,
+ "near_ties_below_0_0625": 61,
+ "flip_cases": [],
+ "generate_first_token_matches": {
+  "A (all rows)": 60,
+  "B (last row)": 0,
+  "neither": 0
+ }
+}

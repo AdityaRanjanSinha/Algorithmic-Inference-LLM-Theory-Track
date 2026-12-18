@@ -29,6 +29,19 @@ def prepare(manifest, tokenizer):
     return result
 
 
+def ensure(path="public-inputs.json"):
+    """Write the tokenised public traces to `path` if it does not exist yet (same code as the command below).
+    Lets every script run on a fresh Colab runtime without a separate tokenising step. Returns the path."""
+    path = Path(path)
+    if not path.exists():
+        from transformers import AutoTokenizer
+        tokenizer = AutoTokenizer.from_pretrained(TARGET, revision=TARGET_REVISION)
+        path.write_text(json.dumps(prepare(json.loads(PUBLIC_DATA.read_text(encoding="utf-8")), tokenizer), indent=2)
+                        + "\n", encoding="utf-8")
+        print("wrote", path, flush=True)
+    return path
+
+
 if __name__ == "__main__":
     from transformers import AutoTokenizer
 

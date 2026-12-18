@@ -69,6 +69,9 @@ def main():
         model, _ = load_target("cuda")
         dev = "cuda"
     vocab = model.config.vocab_size
+    if not a.cpu_smoke:
+        from bench.prepare_inputs import ensure
+        ensure(a.inputs)
     ps = prompts_for(vocab, a.n, a.inputs)
     bit_diff = flips = 0
     margins, flip_cases = [], []

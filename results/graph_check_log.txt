@@ -1,12 +1,19 @@
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<06:54,  1.23s/it]Loading weights:  23%|██▎       | 77/338 [00:01<00:03, 75.97it/s]Loading weights:  32%|███▏      | 108/338 [00:01<00:02, 84.73it/s]Loading weights:  38%|███▊      | 130/338 [00:01<00:02, 99.98it/s]Loading weights:  45%|████▍     | 151/338 [00:01<00:01, 106.00it/s]Loading weights:  50%|█████     | 169/338 [00:02<00:01, 115.78it/s]Loading weights:  55%|█████▌    | 187/338 [00:02<00:01, 119.94it/s]Loading weights:  61%|██████    | 207/338 [00:02<00:01, 125.41it/s]Loading weights:  66%|██████▌   | 223/338 [00:02<00:00, 128.80it/s]Loading weights:  72%|███████▏  | 243/338 [00:02<00:00, 138.61it/s]Loading weights:  77%|███████▋  | 259/338 [00:02<00:00, 136.10it/s]Loading weights:  83%|████████▎ | 279/338 [00:02<00:00, 151.04it/s]Loading weights:  88%|████████▊ | 296/338 [00:02<00:00, 146.85it/s]Loading weights:  93%|█████████▎| 315/338 [00:03<00:00, 142.87it/s]Loading weights:  98%|█████████▊| 330/338 [00:03<00:00, 131.87it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 105.51it/s]
-graph build + self-check: 30.3 s -> {'decode': True, 'chunk': True, 'partial_lengths': 98, 'partial_failed': [], 'partial_mib': 3004, 'partial_build_s': 27.9, 'captured': True, 'enabled': True}
-plain transformers   decode  43.67 ms   128-token chunk  42.03 ms
-piecewise graphs     decode  19.24 ms   128-token chunk  29.53 ms
-b0: exact
-b1: exact
-b2: exact
-b3: exact
-b4: exact
-b5: exact
-ALL EXACT
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<03:57,  1.42it/s]Loading weights:  16%|█▌        | 53/338 [00:00<00:03, 88.58it/s]Loading weights:  25%|██▍       | 84/338 [00:00<00:02, 112.10it/s]Loading weights:  32%|███▏      | 108/338 [00:01<00:01, 119.14it/s]Loading weights:  38%|███▊      | 128/338 [00:01<00:01, 121.64it/s]Loading weights:  43%|████▎     | 147/338 [00:01<00:01, 123.94it/s]Loading weights:  48%|████▊     | 163/338 [00:01<00:01, 127.34it/s]Loading weights:  53%|█████▎    | 179/338 [00:01<00:01, 134.01it/s]Loading weights:  58%|█████▊    | 195/338 [00:01<00:01, 131.02it/s]Loading weights:  62%|██████▏   | 210/338 [00:01<00:00, 134.84it/s]Loading weights:  67%|██████▋   | 225/338 [00:02<00:00, 132.25it/s]Loading weights:  72%|███████▏  | 243/338 [00:02<00:00, 143.58it/s]Loading weights:  77%|███████▋  | 259/338 [00:02<00:00, 129.51it/s]Loading weights:  81%|████████  | 273/338 [00:02<00:00, 130.45it/s]Loading weights:  86%|████████▌ | 291/338 [00:02<00:00, 139.81it/s]Loading weights:  91%|█████████ | 306/338 [00:02<00:00, 129.01it/s]Loading weights:  96%|█████████▌| 323/338 [00:02<00:00, 135.89it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 119.19it/s]
+graph build + self-check: 40.1 s -> {'decode': True, 'chunk': True, 'partial_lengths': 124, 'partial_failed': [], 'partial_mib': 4655, 'partial_build_s': 37.0, 'calibration_ms': {'decode': 22.25, 'chunk': 32.23, 'chunk_nf': 26.67}, 'captured': True, 'enabled': True}
+plain transformers   decode  44.34 ms   128-token chunk  45.27 ms
+piecewise graphs     decode  19.07 ms   128-token chunk  31.29 ms   chunk inside a prompt (output head skipped)  30.39 ms
+Traceback (most recent call last):
+  File "/content/dotc/tools/check_graphs.py", line 51, in <module>
+    data = json.loads(Path("public-inputs.json").read_text())
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'public-inputs.json'

@@ -1,0 +1,9 @@
+graphs on separate capture streams: built + self-check in 1.9 s -> {'decode': True, 'chunk': True}
+sequential                                 round  116.23 ms   worst steady gap  118.27 ms   EXACT
+concurrent, equal priority                 round  113.81 ms   worst steady gap  119.83 ms   EXACT
+concurrent, decode stream high priority    round  116.87 ms   worst steady gap  124.06 ms   EXACT
+concurrent, chunk from a helper thread     round  119.35 ms   worst steady gap  125.68 ms   EXACT
+
+sequential round 116.2 ms -> best concurrent (concurrent, equal priority) 113.8 ms (2.1% shorter); all flavours exact: True
+Rule of thumb: worth building only if all flavours are EXACT and the round is >= 15% shorter.
+wrote results/concurrency_probe.json

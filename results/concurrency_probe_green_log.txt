@@ -1,0 +1,10 @@
+graphs on separate capture streams: built + self-check in 2.0 s -> {'decode': True, 'chunk': True}
+sequential                                 round  117.32 ms   worst steady gap  119.99 ms   EXACT
+concurrent, equal priority                 round  116.91 ms   worst steady gap  122.09 ms   EXACT
+concurrent, decode stream high priority    round  119.28 ms   worst steady gap  124.73 ms   EXACT
+concurrent, chunk from a helper thread     round  122.43 ms   worst steady gap  128.35 ms   EXACT
+concurrent, chunk on a 12-SM green context: not available (RuntimeError('Green Context is only supported on CUDA 12.8+!'))
+
+sequential round 117.3 ms -> best concurrent (concurrent, equal priority) 116.9 ms (0.3% shorter); all flavours exact: True
+Rule of thumb: worth building only if all flavours are EXACT and the round is >= 15% shorter.
+wrote results/concurrency_probe_green.json

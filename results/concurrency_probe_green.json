@@ -1,0 +1,71 @@
+{
+ "gpu": "Tesla T4",
+ "self_check": {
+  "decode": true,
+  "chunk": true
+ },
+ "modes": {
+  "sequential": {
+   "exact": true,
+   "round_ms_median": 117.32,
+   "worst_gap_ms_median": 119.99,
+   "round_ms": [
+    121.58,
+    115.0,
+    116.5,
+    118.17,
+    118.86,
+    123.73
+   ]
+  },
+  "concurrent, equal priority": {
+   "exact": true,
+   "round_ms_median": 116.91,
+   "worst_gap_ms_median": 122.09,
+   "round_ms": [
+    119.56,
+    114.04,
+    116.91,
+    118.18,
+    113.91,
+    120.83
+   ]
+  },
+  "concurrent, decode stream high priority": {
+   "exact": true,
+   "round_ms_median": 119.28,
+   "worst_gap_ms_median": 124.73,
+   "round_ms": [
+    123.02,
+    119.6,
+    120.58,
+    118.35,
+    117.21,
+    122.33
+   ]
+  },
+  "concurrent, chunk from a helper thread": {
+   "exact": true,
+   "round_ms_median": 122.43,
+   "worst_gap_ms_median": 128.35,
+   "round_ms": [
+    122.44,
+    123.15,
+    118.51,
+    116.02,
+    118.07,
+    124.52
+   ]
+  },
+  "concurrent, chunk on a 12-SM green context": {
+   "error": "RuntimeError('Green Context is only supported on CUDA 12.8+!')"
+  }
+ },
+ "verdict": {
+  "sequential_round_ms": 117.32,
+  "best_concurrent": "concurrent, equal priority",
+  "best_round_ms": 116.91,
+  "saving_pct": 0.3,
+  "all_exact": true
+ }
+}

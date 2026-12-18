@@ -48,7 +48,9 @@ for name, ex in (("plain transformers", px), ("piecewise graphs", gx)):
     print(f"{name:20s} decode {d:6.2f} ms   128-token chunk {c:6.2f} ms" +
           (f"   chunk inside a prompt (output head skipped) {nf:6.2f} ms" if nf else ""))
 
-data = json.loads(Path("public-inputs.json").read_text())
+from bench.prepare_inputs import ensure  # noqa: E402
+
+data = json.loads(ensure("public-inputs.json").read_text())     # tokenises the public traces if missing
 bad = 0
 for r in data["burst"][:6]:
     want = oracle_tokens(model, "cuda", r["prompt_ids"], r["output_tokens"])

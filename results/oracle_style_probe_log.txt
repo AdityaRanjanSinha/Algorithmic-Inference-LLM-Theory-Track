@@ -1,0 +1,14 @@
+{
+ "prompts": 1000,
+ "last_row_bits_differ": 997,
+ "first_token_flips": 0,
+ "near_ties_below_0_0625": 61,
+ "generate_first_token_matches": {
+  "A (all rows)": 60,
+  "B (last row)": 0,
+  "neither": 0
+ }
+}
+
+1000 prompts: the last row's logits differ in the bits for 997; the first token differs for 0. The oracle's style cannot cost exactness on prompts like these.
+wrote results/oracle_style_probe.json
