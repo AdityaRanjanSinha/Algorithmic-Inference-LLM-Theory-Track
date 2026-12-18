@@ -65,6 +65,7 @@ def timed(ctx, variant, fx, fam, oracle):
     tl = eng.ex.timing_log
     s["_decode_ms"] = [x[3] for x in tl if x[0] == "decode"]
     s["_chunk_ms"] = [x[3] for x in tl if x[0] == "chunk" and x[1] == 128]
+    s["_nf_ms"] = [x[3] for x in tl if x[0] == "chunk_nf"]
     return s
 
 
@@ -80,10 +81,11 @@ def sim_points(fam, fx, cost_base, cost_opt):
     return trace_points([b] * 3, [o] * 3, fam)[0]
 
 
-def cost_from(samples_dec, samples_chunk):
+def cost_from(samples_dec, samples_chunk, samples_nf=()):
     dec = statistics.median(samples_dec) if samples_dec else 25.0
     chk = statistics.median(samples_chunk) if samples_chunk else 45.0
-    return CostModel(decode_base=dec, chunk_base=chk - 0.21 * 128, chunk_per_tok=0.21)
+    skip = max(0.0, chk - statistics.median(samples_nf)) / 128 if samples_nf else 0.0
+    return CostModel(decode_base=dec, chunk_base=chk - 0.21 * 128, chunk_per_tok=0.21, head_skip_per_tok=skip)
 
 
 def main():
@@ -120,7 +122,7 @@ def main():
     out = dict(environment=dict(gpu=torch.cuda.get_device_name(0) if device == "cuda" else "cpu (smoke test)",
                                 cuda_graphs=probe.ex.graph_status, seeds_from=args.seed0, trials=args.trials),
                traces=[])
-    samples = {"baseline": ([], []), "optimized": ([], [])}
+    samples = {"baseline": ([], [], []), "optimized": ([], [], [])}
     t_all = time.time()
     for k, (fam, seed, fx) in enumerate(traces):
         t = time.time()
@@ -131,6 +133,7 @@ def main():
             for s in res[v]:
                 samples[v][0].extend(s.pop("_decode_ms"))
                 samples[v][1].extend(s.pop("_chunk_ms"))
+                samples[v][2].extend(s.pop("_nf_ms"))
         pts, why = trace_points(res["baseline"], res["optimized"], fam)
         key = primary(fam)
         B = statistics.median(s[key] for s in res["baseline"])
@@ -149,8 +152,9 @@ def main():
     # simulator re-score with the costs this GPU just showed, one cost model per variant
     cb, co = cost_from(*samples["baseline"]), cost_from(*samples["optimized"])
     out["calibration"] = {v: dict(decode_ms_median=statistics.median(d) if d else None,
-                                  chunk128_ms_median=statistics.median(c) if c else None)
-                          for v, (d, c) in samples.items()}
+                                  chunk128_ms_median=statistics.median(c) if c else None,
+                                  chunk128_no_head_ms_median=statistics.median(nf) if nf else None)
+                          for v, (d, c, nf) in samples.items()}
     for row, (fam, _, fx) in zip(out["traces"], traces):
         row["sim_points"] = round(sim_points(fam, fx, cb, co), 2)
     Path(args.out).write_text(json.dumps(out, indent=1))

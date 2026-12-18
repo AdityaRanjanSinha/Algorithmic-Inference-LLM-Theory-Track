@@ -119,8 +119,23 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - Note for the report: peak allocated MiB now includes the graphs' memory pool (~3 GB) for every variant run in the same process, baseline included (6.2-6.5 GB vs 3.2-3.4 GB before).
 - CPU tests: segmented partial forwards equal transformers bitwise for n = 1, 5, 72, 127 (fp32, bf16); engine with partial segments matches the oracle.
 
+### Round 8 (18 Dec, evening): budget fix, skipped output head, cleaner evidence (needs a T4 run)
+- **Gap-budget fix** (`dotc/policy.py`, `fits`, `own_decode`). The T4 decision trace showed the public Pressure worst gap (140 ms) contained one decode too many: s0 decoded twice (gap clock, then slot clock) plus a chunk, i.e. c + 5d. Cause: the budget check left out the waiting stream's own next decode. Simulator: +0.3 to +0.7 of 40 on three held-out seed sets, Pressure only, no guard failures. This is a good "measurement to mechanism" story: a trace showed the extra decode, the code line explains it, the fix removes it.
+- **Output head skipped on chunks inside a prompt** (`dotc/graphs.py` `run(logits=False)` / `finish`, `dotc/model_ops.py` `LazyToken`, `dotc/engine.py` `final=`). Only the last chunk's token is needed; the skipped segment writes no KV, so outputs cannot change. Its inputs are kept, so if a later request's whole prompt equals that prefix, the token is computed from them, bit-identically. Counter: `materialized_tokens`; timing kind `chunk_nf`. [T4: chunk time with and without the head, from step 5b]
+- **Cost estimates seeded at warmup** (`calibrate` in `dotc/model_ops.py`): recorded in `environment.cuda_graphs.calibration_ms`.
+- **Evidence changes in practice.json:** baseline now runs before the graphs are built, so its `peak_allocated_mib` is clean again (it was 6.2-6.5 GB only because the graph pool was already allocated); `decision_trace.<family>.<variant>` now exists for trial 1 of every variant (was optimized only); `calibration.chunk128_no_head_ms_median`.
+- **Figures:** `python tools/make_figures.py` writes `results/figures/`: `pressure_gaps.png` (every steady gap, three variants), `burst_ttft.png` (TTFT per request, p95 lines), `decision_strip.png` (what ran inside the worst gap), `random_points.png` (points per held-out trace).
+
+## Evidence map: which file answers which report check
+| Rubric check (5 pts each) | What to show | Where |
+|---|---|---|
+| Rerunnable submission | The one command and what it writes | README "Reproduce"; `python bench/run_practice.py --out results/practice.json` |
+| Controlled comparison | Baseline / optimized / ablation on both workloads; ablation = same engine, reuse and graphs, only the scheduler swapped for the reference one | `results/practice.json` `summary`; `submission.py` (variant switch) |
+| Measurement to mechanism | One measured difference + the trace/counter + the code line | `decision_strip.png` and `decision_trace.pressure.optimized` around the worst gap; `dotc/policy.py` `fits`; or Burst `slot clock` commits + `admit` events vs the ablation's trace |
+| Limits and interpretation | A real limit or regression and its cause | Pressure floor c + 4d (single newcomer traces at 1.3-1.6x); graph memory (+4-5 GB peak); pipelined readback measured and rejected; batching / speculation flip 5-9 of 192 prompts (`results/exactness_probe.json`) |
+
 ## 4. Analysis (pick one win and one limit)
-- **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
+- **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst.optimized`; older files: `decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
 - **Limit or surprise (choose):**
   - Pressure gain is capped without batching (explain why: work between two steady tokens).
   - Interaction: prefix reuse made the public Pressure gap worse in one version (204 vs 179 ms) until the guard/budget fix; explain with the trace.

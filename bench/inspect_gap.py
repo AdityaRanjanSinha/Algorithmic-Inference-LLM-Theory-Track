@@ -12,8 +12,8 @@ def inspect(fx, policy, reuse=True):
     log = []
 
     class LEx(SimExecutor):
-        def prefill(s, c, ids):
-            t = clock.now(); r = super().prefill(c, ids); log.append((round(t), 'chunk', len(ids))); return r
+        def prefill(s, c, ids, final=True):
+            t = clock.now(); r = super().prefill(c, ids, final); log.append((round(t), 'chunk', len(ids))); return r
 
         def decode(s, c, tok):
             t = clock.now(); r = super().decode(c, tok); log.append((round(t), 'dec', len(c))); return r

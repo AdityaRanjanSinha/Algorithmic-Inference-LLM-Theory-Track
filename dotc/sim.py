@@ -22,6 +22,7 @@ class CostModel:
     chunk_per_tok_ctx: float = 0.00004  # attention to earlier chunks
     clone_ms: float = 0.3           # copying a cached prefix
     step_overhead: float = 0.2      # driver + Python per step
+    head_skip_per_tok: float = 0.0  # saved per token when a non-final chunk skips the output head (0 = never)
 
     def decode(self, ctx: int) -> float:
         return self.decode_base + self.decode_per_ctx * ctx
@@ -44,6 +45,11 @@ class VirtualClock:
         self.t = max(self.t, t)
 
 
+class SimLazy:
+    def __init__(self, tok, n):
+        self.tok, self.n = tok, n
+
+
 def fake_token(seq: tuple) -> int:
     return hash(seq) % 50000
 
@@ -61,13 +67,21 @@ class SimExecutor:
     def est_decode_ms(self, ctx: int) -> float:
         return self.cost.decode(ctx)
 
-    def est_chunk_ms(self, n: int, ctx: int) -> float:
-        return self.cost.chunk(n, ctx)
+    def est_chunk_ms(self, n: int, ctx: int, final: bool = True) -> float:
+        return self.cost.chunk(n, ctx) - (0.0 if final else self.cost.head_skip_per_tok * n)
 
-    def prefill(self, cache, ids):
+    def prefill(self, cache, ids, final: bool = True):
         cache = (cache or ()) + tuple(ids)
-        self.clock.advance(self.cost.chunk(len(ids), len(cache) - len(ids)))
+        self.clock.advance(self.est_chunk_ms(len(ids), len(cache) - len(ids), final))
+        if not final and self.cost.head_skip_per_tok > 0:
+            return cache, SimLazy(fake_token(cache), len(ids))
         return cache, fake_token(cache)
+
+    def materialize(self, tok):
+        if isinstance(tok, SimLazy):
+            self.clock.advance(self.cost.head_skip_per_tok * tok.n)
+            return tok.tok
+        return tok
 
     def decode(self, cache, tok):
         cache = cache + (tok,)

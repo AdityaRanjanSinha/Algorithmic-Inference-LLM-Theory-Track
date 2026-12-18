@@ -56,7 +56,10 @@ class TwoClockPolicy:
     tier_ms < 0 turns this off.
 
     Gap budget G = protected decode round + one chunk: no protected stream should wait longer than one
-    round of its peers plus one prefill chunk. Costs come from the executor's online timing estimates,
+    round of its peers plus one prefill chunk. Extra work fits only if the longest-waiting protected stream
+    can still get its token within G, counting its own next decode (own_decode; before 18 Dec the check
+    left that decode out, which let one extra decode into a round with a chunk, so the worst gap was
+    c + 5d instead of the c + 4d floor; see docs/research-what-is-left.md, round 8). Costs come from the executor's online timing estimates,
     so the budget adapts to the machine. With no stream running, a step may prefill for up to
     `max_step_ms` (nobody's gap is at risk).
     """
@@ -66,7 +69,7 @@ class TwoClockPolicy:
     def __init__(self, chunk_allowance: float = 1.0, min_chunks: int = 1, slot_freeing: bool = True,
                  seniority: bool = True, junior_factor: float = 3.0, junior_alone_factor: float = 1.5,
                  max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, tie_ms: float = 50.0,
-                 tier_ms: float = 50.0, name: str = "twoclock"):
+                 tier_ms: float = 50.0, own_decode: bool = True, name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks
         self.slot_freeing = slot_freeing
@@ -77,6 +80,7 @@ class TwoClockPolicy:
         self.gap_floor_ms = gap_floor_ms
         self.tie_ms = tie_ms
         self.tier_ms = tier_ms
+        self.own_decode = own_decode
         self.name = name
         self.last = {}               # last step's decision inputs, for the trace / live check
 
@@ -142,7 +146,10 @@ class TwoClockPolicy:
         def fits(cost):
             now = eng.ex.now()
             if protected:   # the longest-waiting protected stream must still get its token within G
-                return now - min(r.last_commit_ms for r in protected) + cost <= G
+                r0 = min(protected, key=lambda r: r.last_commit_ms)
+                # own_decode: its token arrives only after its own decode, which also takes time
+                own = eng.est_cost("decode", r0) if self.own_decode else 0.0
+                return now - r0.last_commit_ms + cost + own <= G + 1e-6
             if not juniors():
                 return now - t_step + cost <= self.max_step_ms
             return now - t_step + cost <= G

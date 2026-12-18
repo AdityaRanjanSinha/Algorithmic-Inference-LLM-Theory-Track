@@ -3,7 +3,8 @@
     python tools/check_graphs.py
 
 1. Builds the graphs and runs the bitwise self-check (prefill chunk and decode vs plain transformers).
-2. Times a decode and a 128-token chunk both ways.
+2. Times a decode and a 128-token chunk both ways (and, with graphs, a chunk inside a prompt, which skips the
+   output head because nobody needs its token).
 3. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
 """
 import json
@@ -32,16 +33,20 @@ def bench(ex, n_dec=40):
     for _ in range(n_dec):
         cache, tok = ex.decode(cache, tok)
     for _ in range(3):
-        cache, _ = ex.prefill(cache, list(range(2000, 2128)))
+        cache, _ = ex.prefill(cache, list(range(2000, 2128)))               # last chunk of a prompt
+    for _ in range(3):
+        cache, _ = ex.prefill(cache, list(range(3000, 3128)), final=False)  # a chunk inside a prompt
     dec = statistics.median(x[3] for x in ex.timing_log if x[0] == "decode")
-    chk = statistics.median(x[3] for x in ex.timing_log if x[0] == "chunk")
-    return dec, chk
+    chk = statistics.median(x[3] for x in ex.timing_log if x[0] == "chunk" and x[1] == 128)
+    nf = [x[3] for x in ex.timing_log if x[0] == "chunk_nf"]
+    return dec, chk, (statistics.median(nf) if nf else None)
 
 
 for name, ex in (("plain transformers", px), ("piecewise graphs", gx)):
     bench(ex, 5)
-    d, c = bench(ex)
-    print(f"{name:20s} decode {d:6.2f} ms   128-token chunk {c:6.2f} ms")
+    d, c, nf = bench(ex)
+    print(f"{name:20s} decode {d:6.2f} ms   128-token chunk {c:6.2f} ms" +
+          (f"   chunk inside a prompt (output head skipped) {nf:6.2f} ms" if nf else ""))
 
 data = json.loads(Path("public-inputs.json").read_text())
 bad = 0
@@ -50,7 +55,7 @@ for r in data["burst"][:6]:
     cache, tok = None, None
     p = r["prompt_ids"]
     for s in range(0, len(p), 128):
-        cache, tok = gx.prefill(cache, p[s:s + 128])
+        cache, tok = gx.prefill(cache, p[s:s + 128], final=s + 128 >= len(p))
     got = [gx.to_host(tok)]
     while len(got) < r["output_tokens"]:
         cache, tok = gx.decode(cache, tok)

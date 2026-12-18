@@ -1,12 +1,17 @@
 """The one command that reproduces results/practice.json (run on a Colab T4).
 
-    python bench/prepare_inputs.py --out public-inputs.json      # tokenise the public traces (once)
-    python bench/run_practice.py --inputs public-inputs.json --out results/practice.json
+    python bench/run_practice.py --out results/practice.json
+
+(If public-inputs.json is missing it is created first, exactly as bench/prepare_inputs.py does.)
 
 For each workload (burst, pressure) and each variant (baseline, optimized, ablation):
   warm up once with the brief's warmup requests, then run 3 timed replays, each with a fresh engine,
   resetting peak-memory stats before each replay. Also computes the oracle (each request alone) and
-  reports exactness, the official metrics, engine counters and a decision trace of one optimized run.
+  reports exactness, the official metrics, engine counters and a decision trace of trial 1 of every variant.
+
+Order: oracles, then the baseline on both workloads, and only then the CUDA graphs are built for the
+optimized and ablation variants. Graph memory stays allocated once built (it is "compiled code"), so building
+it first would add ~4-6 GB to the baseline's peak_allocated_mib although the baseline never uses it.
 
     python bench/run_practice.py --cpu-smoke       # tiny random model on CPU, to test the plumbing only
 """
@@ -73,6 +78,13 @@ def main():
     else:
         assert torch.cuda.is_available(), "run on a Colab T4 (Runtime > Change runtime type > T4 GPU)"
         device = "cuda"
+        if not Path(args.inputs).exists():                  # one command: tokenise the public traces if needed
+            from transformers import AutoTokenizer
+            from bench.prepare_inputs import PUBLIC_DATA, prepare
+            tok = AutoTokenizer.from_pretrained(TARGET, revision=TARGET_REVISION)
+            Path(args.inputs).write_text(json.dumps(prepare(json.loads(PUBLIC_DATA.read_text(encoding="utf-8")), tok),
+                                                    indent=2) + "\n", encoding="utf-8")
+            print("wrote", args.inputs, flush=True)
         model, eos = load_target(device)
         data = json.loads(Path(args.inputs).read_text())
         burst, pressure = data["burst"], data["pressure"]
@@ -81,33 +93,35 @@ def main():
     env = dict(gpu=torch.cuda.get_device_name(0) if device == "cuda" else "cpu (smoke test)",
                torch=torch.__version__, transformers=__import__("transformers").__version__,
                target_revision=TARGET_REVISION)
-    probe = make_engine(ctx, "optimized")          # builds (and self-checks) the CUDA graphs once
-    env["cuda_graphs"] = probe.ex.graph_status
-    print("CUDA graphs:", env["cuda_graphs"], flush=True)
-    result = dict(environment=env, workloads={}, oracle={}, summary={}, counters={}, decision_trace={},
+    result = dict(environment=env, workloads={"burst": {}, "pressure": {}}, oracle={}, summary={"burst": {}, "pressure": {}},
+                  counters={"burst": {}, "pressure": {}}, decision_trace={"burst": {}, "pressure": {}},
                   timing_samples={})
-
-    for fam, fixture in (("burst", burst), ("pressure", pressure)):
+    families = (("burst", burst), ("pressure", pressure))
+    for fam, fixture in families:
         t = time.time()
-        oracle = oracle_for_fixture(model, device, fixture)
-        result["oracle"][fam] = oracle
+        result["oracle"][fam] = oracle_for_fixture(model, device, fixture)
         print(f"[{fam}] oracle computed in {time.time() - t:.1f}s", flush=True)
-        result["workloads"][fam] = {}
-        result["summary"][fam] = {}
-        result["counters"][fam] = {}
-        for variant in VARIANTS:
+
+    for variant in VARIANTS:                     # baseline first: see the note at the top
+        if variant != "baseline" and "cuda_graphs" not in env:
+            probe = make_engine(ctx, "optimized")  # builds (and self-checks) the CUDA graphs once
+            env["cuda_graphs"] = probe.ex.graph_status
+            print("CUDA graphs:", env["cuda_graphs"], flush=True)
+        for fam, fixture in families:
+            oracle = result["oracle"][fam]
             replay(warmup_fixture(), make_engine(ctx, variant), WallClock())        # warmup, untimed
             trials, sums = [], []
             for i in range(args.trials):
-                run, eng, peak = one_replay(ctx, variant, fixture, trace=(variant == "optimized" and i == 0))
+                run, eng, peak = one_replay(ctx, variant, fixture, trace=(i == 0))
                 trials.append(dict(peak_allocated_mib=round(peak, 1), token_ids=run["token_ids"],
                                    scheduled_arrival_ms=run["scheduled_arrival_ms"], commit_ms=run["commit_ms"]))
                 s = summarize(run, oracle, fam)
                 s["peak_allocated_mib"] = round(peak, 1)
                 sums.append(s)
-                if variant == "optimized" and i == 0:
-                    result["decision_trace"][fam] = eng.trace
-                    result["timing_samples"][fam] = eng.ex.timing_log
+                if i == 0:
+                    result["decision_trace"][fam][variant] = eng.trace
+                    if variant == "optimized":
+                        result["timing_samples"][fam] = eng.ex.timing_log
                 result["counters"][fam].setdefault(variant, []).append(dict(eng.counters))
                 print(f"[{fam}] {variant:9s} trial {i + 1}: " +
                       ", ".join(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}" for k, v in s.items()),
@@ -121,8 +135,10 @@ def main():
     allt = [x for v in result["timing_samples"].values() for x in v]
     dec = [x[3] for x in allt if x[0] == "decode"]
     chk = [x[3] for x in allt if x[0] == "chunk" and x[1] == 128]
+    nf = [x[3] for x in allt if x[0] == "chunk_nf"]
     result["calibration"] = dict(decode_ms_median=statistics.median(dec) if dec else None,
-                                 chunk128_ms_median=statistics.median(chk) if chk else None)
+                                 chunk128_ms_median=statistics.median(chk) if chk else None,
+                                 chunk128_no_head_ms_median=statistics.median(nf) if nf else None)
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=1))

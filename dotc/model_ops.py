@@ -27,7 +27,7 @@ from .graphs import SegmentedForward, check_partial, self_check
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
 # in the same worker (warmup -> timed replays). They only steer the scheduler's budget, never the tokens.
-_PRIOR = {"decode": 25.0, "chunk": 45.0}
+_PRIOR = {"decode": 25.0, "chunk": 45.0, "chunk_nf": 40.0}
 
 
 # Piecewise-graph forwards are built once per model and device (capturing takes a few seconds, done during the
@@ -47,11 +47,37 @@ def get_graphs(model, device, capture):
         if capture and status.get("decode") and status.get("chunk") and os.environ.get("DOTC_PARTIAL", "1") != "0":
             partial, pstat = build_partial(model, device, seg1)
             status.update(pstat)
+        if capture and status.get("decode") and status.get("chunk"):
+            status["calibration_ms"] = calibrate(model, device, seg1, seg128)
         _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
                             seg128=seg128 if status.get("chunk") else None,
                             partial=partial,
                             status=dict(status, captured=bool(capture)))
     return _GRAPHS[key]
+
+
+def calibrate(model, device, seg1, seg128, reps=3):
+    """Time the graph forwards once at build time (during warmup) and seed the scheduler's cost estimates with
+    them, so the very first timed replay already budgets with this GPU's real costs instead of rough guesses.
+    Random ids on a scratch cache; nothing here is prompt-derived."""
+    import statistics
+    import time as _t
+    cache = DynamicCache(config=model.config)
+    ids = torch.randint(1, model.config.vocab_size, (1, 128), device=device)
+
+    def timed(fn):
+        torch.cuda.synchronize()
+        t0 = _t.perf_counter()
+        fn()
+        torch.cuda.synchronize()
+        return (_t.perf_counter() - t0) * 1000.0
+    nf = [timed(lambda: seg128.run(cache, ids, cache.get_seq_length(), logits=False)) for _ in range(reps)]
+    fin = [timed(lambda: seg128.run(cache, ids, cache.get_seq_length())) for _ in range(reps)]
+    tok = seg128.tok.clone()
+    dec = [timed(lambda: seg1.run(cache, tok, cache.get_seq_length())) for _ in range(3 * reps)]
+    out = dict(decode=statistics.median(dec), chunk=statistics.median(fin), chunk_nf=statistics.median(nf))
+    _PRIOR.update(out)
+    return {k: round(v, 2) for k, v in out.items()}
 
 
 PARTIAL_MEM_BUDGET_MIB = 4600      # stop capturing more chunk lengths beyond this much extra GPU memory
@@ -82,6 +108,14 @@ def build_partial(model, device, seg1, lengths=range(1, 128)):
     extra = (torch.cuda.memory_allocated() - m0) / 2 ** 20 if str(device).startswith("cuda") else 0
     return partial, dict(partial_lengths=len(partial), partial_failed=failed[:20],
                          partial_mib=round(extra), partial_build_s=round(_t.time() - t0, 1))
+
+
+class LazyToken:
+    """The token of a non-final prompt chunk whose output head was skipped; materialize() computes it."""
+    __slots__ = ("seg", "stash")
+
+    def __init__(self, seg, stash):
+        self.seg, self.stash = seg, stash
 
 
 def _ctx(cache):
@@ -121,7 +155,9 @@ class RealExecutor:
         self.t0 = time.perf_counter()
         # online cost estimates (ms), exponential moving averages; seeded with rough T4 guesses
         self._dec_ema = _PRIOR["decode"]
-        self._chunk_ema = _PRIOR["chunk"]     # full 128-token chunk
+        self._chunk_ema = _PRIOR["chunk"]     # full 128-token chunk that ends a prompt (computes logits)
+        self._chunk_nf_ema = _PRIOR["chunk_nf"]   # full 128-token chunk inside a prompt (output head skipped)
+        self.skip_head = os.environ.get("DOTC_SKIP_HEAD", "1") != "0"
         self.alpha = 0.2
         self.timing_log = []    # (kind, tokens, ctx, ms) for calibration and the report
 
@@ -132,8 +168,10 @@ class RealExecutor:
     def est_decode_ms(self, ctx: int) -> float:
         return self._dec_ema
 
-    def est_chunk_ms(self, n: int, ctx: int) -> float:
+    def est_chunk_ms(self, n: int, ctx: int, final: bool = True) -> float:
         # partial chunks cost less; keep a floor of one decode (fixed launch overhead)
+        if n == 128 and not final and self.seg128 is not None and self.skip_head:
+            return self._chunk_nf_ema
         return max(self._dec_ema, self._chunk_ema * n / 128.0)
 
     def _sync(self):
@@ -172,6 +210,9 @@ class RealExecutor:
         if kind == "decode":
             self._dec_ema += self.alpha * (ms - self._dec_ema)
             _PRIOR["decode"] = self._dec_ema
+        elif kind == "chunk_nf":
+            self._chunk_nf_ema += self.alpha * (ms - self._chunk_nf_ema)
+            _PRIOR["chunk_nf"] = self._chunk_nf_ema
         elif n == 128:
             self._chunk_ema += self.alpha * (ms - self._chunk_ema)
             _PRIOR["chunk"] = self._chunk_ema
@@ -198,15 +239,23 @@ class RealExecutor:
 
     # -- model calls
     @torch.inference_mode()
-    def prefill(self, cache, ids):
+    def prefill(self, cache, ids, final: bool = True):
+        """One prompt chunk. final=False means more chunks of this prompt follow, so nobody needs this chunk's
+        token right now: on the graph path the output head is skipped and a LazyToken is returned instead."""
         t = self.now()
         ev0 = self._start()
         seg = self.seg128 if len(ids) == 128 else self.partial.get(len(ids))
+        kind = "chunk"
         if seg is not None:
             if cache is None:
                 cache = DynamicCache(config=self.model.config)     # what the model creates itself
-            tok, _ = seg.run(cache, ids, cache.get_seq_length())
-            tok = tok.clone()                                      # the graph's buffer is reused next call
+            if not final and seg is self.seg128 and self.skip_head:
+                _, stash = seg.run(cache, ids, cache.get_seq_length(), logits=False)
+                tok = LazyToken(seg, stash)
+                kind = "chunk_nf"
+            else:
+                tok, _ = seg.run(cache, ids, cache.get_seq_length())
+                tok = tok.clone()                                  # the graph's buffer is reused next call
             out_cache = cache
         else:
             x = torch.tensor([ids], dtype=torch.long)
@@ -215,8 +264,17 @@ class RealExecutor:
             out = self.model(input_ids=x, past_key_values=cache, use_cache=True)
             tok = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)          # shape [1, 1]
             out_cache = out.past_key_values
-        self._finish("chunk", len(ids), _ctx(out_cache), t, ev0)
+        self._finish(kind, len(ids), _ctx(out_cache), t, ev0)
         return out_cache, tok
+
+    @torch.inference_mode()
+    def materialize(self, tok):
+        """Device token for a chunk whose output head was skipped (see SegmentedForward.finish)."""
+        if isinstance(tok, LazyToken):
+            t, _ = tok.seg.finish(tok.stash)
+            self.counters_materialized = getattr(self, "counters_materialized", 0) + 1
+            return t.clone()
+        return tok
 
     @torch.inference_mode()
     def decode(self, cache, tok):

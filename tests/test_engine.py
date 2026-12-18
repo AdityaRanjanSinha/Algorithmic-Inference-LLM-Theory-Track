@@ -188,9 +188,9 @@ def test_partial_chunk_segments_exact():
     used = []
     orig = SegmentedForward.run
 
-    def spy(self, cache, ids, start):
+    def spy(self, cache, ids, start, logits=True):
         used.append(self.n)
-        return orig(self, cache, ids, start)
+        return orig(self, cache, ids, start, logits)
     SegmentedForward.run = spy
     try:
         for seed in range(3):
@@ -201,3 +201,36 @@ def test_partial_chunk_segments_exact():
     finally:
         SegmentedForward.run = orig
     assert any(1 < n < 128 for n in used)
+
+
+def test_skipped_output_head_exact_and_prefix_token_materialized():
+    """Non-final 128-token chunks skip the output head (last layer's MLP, norm, lm_head). Outputs stay exact,
+    the head really is skipped, and a later request whose WHOLE prompt equals a 128-aligned prefix of an
+    earlier prompt still gets the right first token (computed on demand from the stashed segment inputs)."""
+    import random
+    import torch
+    from bench.driver import WallClock, replay
+    from dotc.engine import Engine
+    from dotc.model_ops import RealExecutor
+    from dotc.oracle import oracle_for_fixture
+    from dotc.policy import BaselinePolicy, TwoClockPolicy
+    from tests.helpers import random_fixture, tiny_qwen
+    model = tiny_qwen(torch.float32)
+    vocab = model.config.vocab_size
+    rng = random.Random(7)
+    long = [rng.randrange(1, vocab) for _ in range(300)]
+    fx = [dict(request_id="a", arrival_ms=0, prompt_ids=long, output_tokens=5),
+          dict(request_id="b", arrival_ms=1, prompt_ids=long[:256], output_tokens=4),   # = 2 stored chunks
+          dict(request_id="c", arrival_ms=2, prompt_ids=long[:128], output_tokens=3),   # = 1 stored chunk
+          dict(request_id="d", arrival_ms=3, prompt_ids=long[:128] + [5, 6, 7], output_tokens=3)]
+    for pol in (TwoClockPolicy(), BaselinePolicy()):
+        ex = RealExecutor(model, "cpu", graphs=True)
+        eng = Engine(ex, pol, reuse=True)
+        got = replay(fx, eng, WallClock())
+        assert got["token_ids"] == oracle_for_fixture(model, "cpu", fx)
+        assert any(k == "chunk_nf" for k, *_ in ex.timing_log)          # the head really was skipped
+        assert eng.counters["materialized_tokens"] >= 1                  # and computed when a prefix needed it
+    for seed in range(3):
+        fx = random_fixture(seed)
+        got = replay(fx, Engine(RealExecutor(model, "cpu", graphs=True), TwoClockPolicy()), WallClock())
+        assert got["token_ids"] == oracle_for_fixture(model, "cpu", fx)

@@ -5,12 +5,11 @@ Submission for the IICPC "Algorithmic Inference & LLM Theory" track. Target: Qwe
 ## Reproduce `results/practice.json` (one command, on a Colab T4)
 
 ```bash
-python bench/setup_t4.py                                   # organisers' pinned environment check
-python bench/prepare_inputs.py --out public-inputs.json    # tokenise the public traces
-python bench/run_practice.py --inputs public-inputs.json --out results/practice.json
+python bench/setup_t4.py                                   # organisers' pinned environment (once per Colab runtime)
+python bench/run_practice.py --out results/practice.json   # THE command: writes results/practice.json
 ```
 
-The last command runs baseline, optimized and ablation, 3 fresh replays each, on Burst and Streaming Pressure, after the brief's warmup, and writes the raw JSON (`environment`, `workloads.<family>.<variant>.trials[]` with `peak_allocated_mib`, `token_ids`, `scheduled_arrival_ms`, `commit_ms`), plus the oracle outputs, medians, engine counters and one decision trace. `colab_run.ipynb` runs all of it step by step.
+`run_practice.py` tokenises the public traces itself if `public-inputs.json` is missing (same code as `bench/prepare_inputs.py`), then runs baseline, optimized and ablation, 3 fresh replays each, on Burst and Streaming Pressure, after the brief's warmup, and writes the raw JSON (`environment`, `workloads.<family>.<variant>.trials[]` with `peak_allocated_mib`, `token_ids`, `scheduled_arrival_ms`, `commit_ms`), plus the oracle outputs, medians, engine counters and the decision trace of trial 1 of every variant. The baseline runs before the CUDA graphs are built, so its peak memory does not include graph memory. `python tools/make_figures.py` then draws the report figures into `results/figures/`. `colab_run.ipynb` runs all of it step by step.
 
 ## Design in one paragraph
 
@@ -18,6 +17,8 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 
 1. **Two-clock scheduler** (`dotc/policy.py`, `TwoClockPolicy`, the mechanism the ablation switches off). Each step decodes every *protected* stream once (streams that were already running before the current newcomers arrived), then spends a time budget G = (protected decode round + one chunk) on prefill for the oldest newcomer, on finishing the request closest to completion when the queue is full (frees a slot), and on the remaining streams. A starvation guard keeps every stream moving.
 2. **Exact prefix reuse** (`dotc/engine.py`). The KV cache of a prompt's first 128·k tokens, and the first token of a whole prompt, are stored when computed. A later request with the same 128-aligned prefix copies the KV instead of recomputing it; a request with an identical prompt copies the earlier request's output tokens (greedy decoding is deterministic) and continues from its cache if it needs more.
+
+Two smaller exact savings (round 8): chunks inside a prompt skip the output head (only the last chunk's token is needed; the skipped part writes no KV), and the budget check counts the waiting stream's own next decode, so a round that contains a prefill chunk holds no extra decode.
 
 3. **Piecewise CUDA graphs** (`dotc/graphs.py`, on for `optimized` and `ablation`, off for `baseline`). On the T4 a forward pass is mostly CPU time launching ~500 small GPU kernels. The graphs replay the same kernels with one launch per layer segment. Attention is left outside the graphs and runs exactly as transformers runs it, on the exact-length cache, so the arithmetic is unchanged. When the engine starts it compares graph and plain outputs bit for bit (prefill chunks and decodes); any difference switches graphs off. `DOTC_GRAPHS=0` switches them off by hand.
 
@@ -35,7 +36,10 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 | `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |
 | `bench/run_practice.py` | The reproduction command |
 | `bench/run_random.py` | Hidden-trace rehearsal on the GPU: random traces (held-out seeds), baseline vs optimized, official points per trace, simulator comparison |
-| `bench/live_check.py` | Prints timestamps and scheduler decisions for a mini-trace or a judge-supplied trace |
+| `bench/live_check.py` | Live check: `LiveSession` (load once in the notebook) runs the mini-trace or a judge-supplied trace, prints every timestamp, counters and the decisions inside the worst gap (`docs/live-check-plan.md`) |
+| `tools/make_figures.py` | Report figures from `results/practice.json` and `results/random_t4.json` |
+| `tools/probe_oracle_style.py` | T4 probe: does computing the first token from all rows vs the last row (as `generate()` does) ever change it? |
+| `tools/probe_concurrency.py` | T4 probe: a prefill chunk on a second CUDA stream at the same time as the decodes: round time and bitwise check |
 | `tools/check_pipeline.py` | T4 check: decode cost with and without the pipelined readback, public traces exact both ways |
 | `tools/check_graphs.py` | T4 check: graph self-check, decode/chunk timings with and without graphs, 6 public requests vs the oracle |
 | `bench/tune.py` | Grid search of the scheduler's settings on the simulator under three T4 cost models |
@@ -49,7 +53,7 @@ Every forward pass is exactly what the oracle does for a request running alone: 
 ## Tests (CPU, no GPU needed)
 
 ```bash
-pip install pytest && python -m pytest -q tests      # 15 tests, ~15 s
-python -m tests.stress_cpu --n 30                    # 1,449 request outputs vs the oracle, ~1 min
+pip install pytest && python -m pytest -q tests      # 18 tests, ~15 s
+python -m tests.stress_cpu --n 30                    # 2,415 request outputs vs the oracle, ~2 min
 python -m bench.simulate --n 60                      # policy comparison on public + 120 random traces
 ```

@@ -439,7 +439,7 @@ An inference engine for Qwen2.5-1.5B that keeps every token identical to the ref
 Batching changes matrix shapes, and on a GPU that changes rounding. With greedy decoding one flipped token changes the rest of the output, and the rules zero a trace's latency points for a single wrong token. We measured on the T4 that batched rows are not bit-identical to single rows.
 
 **Q: Show me one decision in your code and evidence of its effect.**
-`TwoClockPolicy.plan` in `dotc/policy.py`, stage 4, the slot clock. In the decision trace (`decision_trace.burst` in `results/practice.json`) look for commits with reason "slot clock: finish shortest-remaining to free a slot", followed by an "admit" of a queued request. That is why queued Burst requests start early: p95 TTFT 4.47 s vs 6.61 s in the ablation, which has the same reuse but not the scheduler.
+`TwoClockPolicy.plan` in `dotc/policy.py`, stage 4, the slot clock. In the decision trace (`decision_trace.burst.optimized` in `results/practice.json`; the ablation's is next to it) look for commits with reason "slot clock: finish shortest-remaining to free a slot", followed by an "admit" of a queued request. That is why queued Burst requests start early: p95 TTFT 4.47 s vs 6.61 s in the ablation, which has the same reuse but not the scheduler.
 
 **Q: How do you know prefix reuse is exact?**
 The cache only grows by appending, so old positions never change; we only share prefixes that end on a 128-token boundary, which were computed with exactly the chunks the new request would use; and every token of every run was checked against an independent oracle, plus a mutation test proves the check can fail.

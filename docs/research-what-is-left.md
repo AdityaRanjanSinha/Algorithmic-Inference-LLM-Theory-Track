@@ -97,3 +97,46 @@ Method: re-read the brief and scoring rules line by line, measured where each lo
 - LLM-42: Determinism with Verified Speculation (2026): https://arxiv.org/html/2601.17768
 - SGLang deterministic inference: https://lmsys.org/blog/2025-09-22-sglang-deterministic/
 - vLLM GC utilities: https://docs.vllm.ai/en/v0.31.0/api/vllm/utils/gc_utils/
+
+---
+
+# Second deep pass (18 Dec 2026, evening): what the first pass missed
+
+Method this time: instead of searching for new ideas first, I re-read the scoring rules line by line, looked at the
+decision trace of the worst Pressure gap on the T4 (`tools/make_figures.py`, `decision_strip.png`), replayed the weak
+held-out traces in the simulator event by event, and only then searched the literature for the one lever that is
+left (running two forward passes at the same time). Then I reflected on each verdict against the rules again.
+
+## New findings, ranked by expected points
+
+| # | Finding | Exact? | Evidence | Status |
+|---|---|---|---|---|
+| 1 | **Gap-budget off-by-one.** `fits()` checked "longest-waiting protected stream's wait + this work <= G" but forgot that stream's own next decode. That let one extra decode (a junior, a guard or a slot-clock decode) into a round that also had a chunk, so the worst gap was c + 5d instead of the c + 4d floor. Seen on the T4 public run: the worst gap (140 ms) holds s0 twice (gap clock + slot clock) plus a chunk. | Yes (scheduling only) | Simulator, official points of 40 with guards: seeds 0-59 38.18 -> **38.47**, 100-159 37.79 -> **38.39**, 200-259 37.58 -> **38.30**; with faster T4 costs (19 / 30 ms) 100-159 38.82 -> 39.17, 300-359 39.07 -> 39.27. Pressure gains, Burst within -0.07. No guard failures, public 40/40. | **Built (default `own_decode=True`), needs T4 run** |
+| 2 | **Skip the output head on non-final chunks.** Only the last chunk of a prompt needs logits. For the others the last segment (last layer's o_proj + MLP, final norm, lm_head over 128 rows, ~18% of a chunk's FLOPs) writes no KV, so skipping it cannot change any cache value. Its two inputs are stashed (768 KB) so the token can still be computed bit-identically if a later request's whole prompt equals that 128-aligned prefix. | Yes by construction; the build-time self-check now also runs the skip + finish path and compares logits and caches bit for bit | CPU: 18 tests + 2,415/2,415 stress outputs exact, including a test that forces the stashed-token path. Simulator (4.5 ms saved per chunk): +0.05 / +0.33 / +0.27 of 40 on three seed sets. | **Built, needs T4 timing** (step 5b prints the new chunk time) |
+| 3 | **Seed cost estimates at warmup.** The scheduler's cost estimates started from rough guesses (25 / 45 ms) and learned online. Now the graph build times 3 chunks of each kind and 9 decodes and seeds the estimates, so the first timed replay budgets with real costs. Machine property, not prompt state, so allowed. | Yes | Small robustness gain (first of three runs) | Built |
+| 4 | **Run the newcomer's chunk at the same time as the decodes (two CUDA streams).** First pass dismissed this a priori. New evidence: Drift / PD-multiplexing runs prefill and decode kernels concurrently on SM partitions and measures contention below 7% at p90 (max 17%) on A100; only two memory-bound kernels contend. Nexus, Bullet and RAPID-Serve do the same without modifying kernels. Unchanged kernels on unchanged inputs give the same bits; the hazards are cuBLAS workspace sharing (fixed by capturing the two graphs on different streams) and allocator reuse across streams. | Yes in principle, must be verified | Not yet measured. On the weak Pressure traces (4 steady + 1 newcomer, 1.3-1.6x of baseline) a round of 4 decodes + 1 chunk would need to shrink from ~110-120 ms to <= ~95 ms for full points: that is 20% overlap. | **T4 probe written** (`tools/probe_concurrency.py`, notebook step 15). Build only if all flavours are exact and rounds are >= 15% shorter. Engineering: 1-2 days, so it must be decided by 21 Dec for the 23 Dec freeze. |
+| 5 | **Exactness risk: how the judge's oracle computes the first token.** `model(...)` computes the output head on every row of the last chunk (what we do); `generate()` passes `logits_to_keep=1` (last row only). Different matrix shape, possibly different bits. No official Qwen canary is in the organisers' Drive yet. | n/a | Not yet measured on the T4. | **T4 probe written** (`tools/probe_oracle_style.py`, step 14). If it finds any flipped first token, ask the organisers which call the oracle uses. |
+| 6 | Shorter steps so arrivals are delivered sooner (first pass #3) | Yes | Simulator: `max_step_ms` 400 / 60 / 0 give identical scores (38.39 vs 38.39 vs 38.39; 38.47 vs 38.45 vs 38.45). FIFO prefill means a newcomer waits behind older prompts anyway. | **Rejected (measured)** |
+| 7 | Patience: hold the newcomer's chunks until a steady stream finishes, so no chunk sits inside a 4-stream round | Yes | Arithmetic with the Pressure TTFT guard (p95 TTFT <= 125% of baseline): the slack is ~k x 117 ms for a k-chunk newcomer (<= 0.7 s), but waiting for the shortest steady stream takes (out - 4) x 4d >= 12 x 80 ms ~ 1 s. Fails the guard in almost every case and a guard failure is 0 points. | **Rejected** |
+| 8 | Green contexts (fixed SM split between decode and prefill) | Probably (same kernels) | CUDA docs allow 7.x devices (SM counts in multiples of 2); PyTorch 2.12 has a beta API. Whether a graph captured in the primary context can replay in a green context is unclear. | Optional flavour in the probe (`--green 12`), run in its own process |
+
+## Reflection: what each remaining point would take
+
+- Latency (40): rehearsal 37.84 on the T4; the simulator says rows 1-3 add about +0.5. Beyond that only row 4 can move the weak Pressure traces (single newcomer, steady streams at the c + 4d floor) and the sparse Bursts.
+- Exactness (30): exact on every T4 run so far, against our own oracle. The one open question is row 5.
+- Report (20) and live check (10): these are now the largest pool of points, and they depend on the report and the rehearsal, not on more engine work. Built for them this round: one-command reproduction (`run_practice.py` tokenises the inputs itself), a clean baseline memory number (baseline runs before any graph exists), decision traces for trial 1 of every variant (so the ablation can be compared with the optimized run event by event), `tools/make_figures.py` (four figures), and an in-notebook `LiveSession` that loads once and then runs the judges' file in seconds, printing every timestamp and the decisions inside the worst gap.
+
+## If this research is not enough
+
+Claude's **Research** mode in claude.ai (and the deep-research skill when sub-agents are allowed) runs many searches in parallel and writes a cited report; use it with the question "single-GPU concurrent prefill/decode on Turing (T4) with CUDA streams or green contexts: measured interference and bitwise determinism". Semantic Scholar and Connected Papers are good for following citations from Drift and Nexus.
+
+## Sources (second pass)
+
+- Drift / PD-Multiplexing: Optimizing SLO-oriented LLM Serving with PD-Multiplexing (2025): https://arxiv.org/html/2504.14489v1
+- Nexus: Proactive Intra-GPU Disaggregation of Prefill and Decode in LLM Serving (2025): https://arxiv.org/html/2507.06608v5
+- Bullet: Boosting GPU Utilization for LLM Serving via Dynamic Spatial-Temporal Orchestration (ASPLOS 2026): https://arxiv.org/abs/2504.19516
+- RAPID-Serve: P/D Intra-GPU Disaggregation (2026): https://arxiv.org/html/2601.11822v1
+- CUDA green contexts (driver API; 7.x needs SM counts in multiples of 2): https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__GREEN__CONTEXTS.html
+- PyTorch green contexts (beta): https://docs.pytorch.org/docs/2.12/generated/torch.cuda.green_contexts.GreenContext.html
+- Taming Bitwise Behavior in GPU Kernels with Tensor Core (2026), on why the kernel choice, not M itself, sets a GEMM's bits: https://arxiv.org/pdf/2609.11356
+- transformers `generate()` passes `logits_to_keep=1` (generation/utils.py, `_supports_logits_to_keep`) and chunks prefill with `prefill_chunk_size`.

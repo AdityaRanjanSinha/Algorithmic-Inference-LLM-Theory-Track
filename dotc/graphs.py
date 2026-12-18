@@ -35,7 +35,7 @@ from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb, eager
 class SegmentedForward:
     """One Qwen2 forward for a single request and a fixed number of new tokens n (1 for decode, 128 for a chunk)."""
 
-    def __init__(self, model, n: int, device: str, capture: bool, pool=None):
+    def __init__(self, model, n: int, device: str, capture: bool, pool=None, capture_stream=None):
         self.model = model
         self.n = n
         self.device = device
@@ -59,6 +59,9 @@ class SegmentedForward:
         self.h = [None] * (self.L + 1)
         self.graphs = None
         self.pool = pool          # shared CUDA-graph memory pool (graphs are only ever replayed one at a time)
+        # Graphs captured on the same stream share cuBLAS's per-stream workspace, so they must never run at the
+        # same time. Only the two-stream probe (tools/probe_concurrency.py) passes its own capture stream.
+        self.capture_stream = capture_stream
         if self.capture:
             self._capture()
 
@@ -129,16 +132,23 @@ class SegmentedForward:
         graphs = []
         for s in range(self.L + 1):
             g = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(g, pool=self.pool):
+            with torch.cuda.graph(g, pool=self.pool, stream=self.capture_stream):
                 self._segment(s)
             graphs.append(g)
         torch.cuda.synchronize()
         self.graphs = graphs
 
     @torch.inference_mode()
-    def run(self, cache, ids, start: int):
+    def run(self, cache, ids, start: int, logits: bool = True):
         """Forward n new tokens `ids` ([1, n] device tensor or list) at positions start..start+n-1, updating
-        `cache` in place. Returns (argmax token [1,1], logits [1,n,V]); both are overwritten by the next run."""
+        `cache` in place. Returns (argmax token [1,1], logits [1,n,V]); both are overwritten by the next run.
+
+        logits=False (a prompt chunk that is not the last one): the cache is all that is needed, so the last
+        segment (last layer's o_proj + MLP, final norm, lm_head over n rows, argmax) is NOT run. It only reads
+        the last layer's attention output and hidden state, and writes no cache, so skipping it cannot change
+        any cache value. Returns a stash (copies of the segment's two inputs) instead: finish(stash) replays
+        the very same segment later, bit for bit, in the rare case someone needs that chunk's token (a later
+        request whose whole prompt equals this 128-aligned prefix)."""
         if isinstance(ids, torch.Tensor):
             self.ids.copy_(ids.view(1, self.n))
         else:
@@ -147,9 +157,25 @@ class SegmentedForward:
         self._run_segment(0)
         mask = create_causal_mask(config=self.cfg, inputs_embeds=self.embeds, attention_mask=None,
                                   past_key_values=cache, position_ids=self.pos)
-        for i in range(self.L):
+        for i in range(self.L - 1):
             self._attention(i, cache, mask)
             self._run_segment(i + 1)
+        self._attention(self.L - 1, cache, mask)
+        if not logits:
+            return None, (self.h[self.L - 1].clone(), self.attn_out[self.L - 1].clone())
+        self._run_segment(self.L)
+        return self.tok, self.logits
+
+    @torch.inference_mode()
+    def finish(self, stash):
+        """Run the skipped last segment for a stashed chunk: same graph, same inputs -> same logits and token."""
+        h, a = stash
+        if self.graphs is not None:
+            self.h[self.L - 1].copy_(h)
+        else:
+            self.h[self.L - 1] = h
+        self.attn_out[self.L - 1].copy_(a)
+        self._run_segment(self.L)
         return self.tok, self.logits
 
 
@@ -170,7 +196,11 @@ def self_check(model, device, seg1: SegmentedForward | None, seg128: SegmentedFo
             ref = out.past_key_values
             if len(piece) == 128 and seg128 is not None:
                 mine = mine if mine is not None else DynamicCache(config=model.config)
-                _, logits = seg128.run(mine, x, s)
+                if s + 128 < plen:                  # not the last chunk: skipped head, then finished on demand
+                    _, stash = seg128.run(mine, x, s, logits=False)
+                    _, logits = seg128.finish(stash)
+                else:
+                    _, logits = seg128.run(mine, x, s)
                 if not torch.equal(logits, out.logits):
                     result["chunk"] = False
             else:

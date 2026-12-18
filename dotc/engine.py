@@ -108,7 +108,7 @@ class Engine:
         if kind == "decode":
             return self.ex.est_decode_ms(len(r.prompt) + len(r.tokens))
         n = min(CHUNK, len(r.prompt) - r.pos)
-        return self.ex.est_chunk_ms(n, r.pos)
+        return self.ex.est_chunk_ms(n, r.pos, final=r.pos + n == len(r.prompt))
 
     # ------------------------------------------------------------------ actions
     def _commit(self, r: Req, tok: int) -> None:
@@ -162,7 +162,8 @@ class Engine:
         if self.reuse and self._follow_or_jump(r):
             return
         n = min(CHUNK, len(r.prompt) - r.pos)
-        r.cache, tok_h = self.ex.prefill(r.cache, r.prompt[r.pos:r.pos + n])
+        final = r.pos + n == len(r.prompt)     # only the last chunk's token is committed now
+        r.cache, tok_h = self.ex.prefill(r.cache, r.prompt[r.pos:r.pos + n], final=final)
         r.pos += n
         r.computed_chunks += 1
         self.counters["chunks"] += 1
@@ -263,6 +264,10 @@ class Engine:
         self._log("prefix_hit", r, owner=owner.rid, tokens=b - r.pos)
         r.pos = b
         if b == len(r.prompt):
+            if hasattr(self.ex, "materialize"):    # stored chunk skipped its output head: compute it now
+                tok_h = self.ex.materialize(tok_h)
+                self._prefix[self._key(r, b)] = (owner, tok_h)
+                self.counters["materialized_tokens"] += tok_h is not hit[1]
             r.next_input = tok_h
             self._issue(r, tok_h)
         return True
