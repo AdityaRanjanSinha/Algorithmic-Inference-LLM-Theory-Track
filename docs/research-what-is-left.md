@@ -130,6 +130,7 @@ left (running two forward passes at the same time). Then I reflected on each ver
 
 - Latency: **38.67/40** on the 20 held-out traces (was 37.84), all exact; public pair 40/40 (Burst 3.10x, Pressure 3.26x).
 - Exactness: exact on every T4 run, and the one open risk (row 5) is closed.
+- Idle probe (step 15b, `results/idle_probe.json`): after >= 1 s idle the SM clock drops 1455 -> 585 MHz and the first prefill is 38% slower (26.7 -> 36.8 ms); a tiny keep-alive kernel every 5 ms did not prevent it. **Not built.** It costs no points in our rehearsal (the slowest request of each weak trace is not one that follows an idle gap; see report-notes). A heavier keep-alive would keep the GPU busy during waits whose end the engine cannot know, so it could still be running when the judges' baseline replay starts on the same GPU; warming the GPU inside `make_engine` only helps if the judges pause between runs, which we cannot measure, and would favour our engine over the baseline. Reported as a limit instead.
 - The four traces short of full points are the two known floors: a Burst with 1 request or 5 sparse requests (first-token time is just prefill time), and Pressure with 4 steady streams + 1 newcomer (c + 4d). Rows 4 and 8 were the only levers left for these, and both are out. Engine work should stop here; the remaining points are in the report (20) and the live check (10).
 
 ## If this research is not enough

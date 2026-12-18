@@ -1,0 +1,15 @@
+graphs: {'decode': True, 'chunk': True, 'partial_lengths': 127}
+clocks right after back-to-back work: 1455 MHz, 5000 MHz, 46.65 W, 62, P0
+clocks after a 5 s pause (sampled now): 585 MHz, 5000 MHz, 55.18 W, 54, P0
+
+condition                           prefill (59 tok) ms  decode ms
+back-to-back                                      26.69      18.67
+after 0.2 s idle                                  25.43      18.45
+after 1 s idle                                    32.50      22.16
+after 2 s idle                                    36.78      25.39
+after 5 s idle                                    36.74      25.48
+after 2 s idle + keep-alive                       36.67      25.45
+after 5 s idle + keep-alive                       36.68      25.41
+
+idle penalty on the first prefill: up to 10.1 ms (worth a closer look)
+wrote results/idle_probe.json
