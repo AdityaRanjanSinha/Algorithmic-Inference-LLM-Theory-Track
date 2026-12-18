@@ -80,7 +80,18 @@ def calibrate(model, device, seg1, seg128, reps=3):
     return {k: round(v, 2) for k, v in out.items()}
 
 
-PARTIAL_MEM_BUDGET_MIB = 4800      # stop capturing beyond this much extra GPU memory (T4, 18 Dec: 124 lengths = 4655 MiB)
+PARTIAL_MEM_BUDGET_MIB = 4800      # stop capturing beyond this much extra GPU memory (T4, 18 Dec: 127 lengths = 4869 MiB)
+RUNTIME_RESERVE_MIB = 1536         # always leave this much free for the timed replays (KV caches, plain-path fallbacks)
+
+
+def partial_budget_mib(device) -> float:
+    """The partial-graph budget, shrunk if this GPU has less free memory than the Colab T4 we measured on
+    (another process, a second model, a smaller card), so the graphs can never use the memory the timed
+    replays need. On the Colab T4 (~11.5 GB free at this point) it is simply PARTIAL_MEM_BUDGET_MIB."""
+    if not str(device).startswith("cuda"):
+        return float(PARTIAL_MEM_BUDGET_MIB)
+    free, _ = torch.cuda.mem_get_info()
+    return max(0.0, min(float(PARTIAL_MEM_BUDGET_MIB), free / 2 ** 20 - RUNTIME_RESERVE_MIB))
 
 
 def build_partial(model, device, seg1, lengths=range(1, 128)):
@@ -90,8 +101,11 @@ def build_partial(model, device, seg1, lengths=range(1, 128)):
     import time as _t
     t0, partial, failed = _t.time(), {}, []
     m0 = torch.cuda.memory_allocated() if str(device).startswith("cuda") else 0
+    budget = partial_budget_mib(device)
     pool = torch.cuda.graph_pool_handle() if str(device).startswith("cuda") else None
     for n in lengths:
+        if budget <= 0:
+            break
         try:
             seg = seg1 if n == 1 else SegmentedForward(model, n, device, True, pool=pool)
             if check_partial(model, device, seg):
@@ -103,11 +117,12 @@ def build_partial(model, device, seg1, lengths=range(1, 128)):
             torch.cuda.empty_cache()
             if "out of memory" in repr(e).lower():
                 break
-        if (torch.cuda.memory_allocated() - m0) / 2 ** 20 > PARTIAL_MEM_BUDGET_MIB:
+        if (torch.cuda.memory_allocated() - m0) / 2 ** 20 > budget:
             break
     extra = (torch.cuda.memory_allocated() - m0) / 2 ** 20 if str(device).startswith("cuda") else 0
     return partial, dict(partial_lengths=len(partial), partial_failed=failed[:20],
-                         partial_mib=round(extra), partial_build_s=round(_t.time() - t0, 1))
+                         partial_mib=round(extra), partial_budget_mib=round(budget),
+                         partial_build_s=round(_t.time() - t0, 1))
 
 
 class LazyToken:

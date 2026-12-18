@@ -163,3 +163,52 @@ start, so it is targeted searches plus arithmetic). Point by point against this 
 | MPS, clock locking, L2 persistence | Agree: not applicable (root / 4 MB L2 vs 3 GB of weights / judge's machine). |
 | Exact batching by reproducing cuBLAS's reduction order (arXiv 2609.11356) | Agree: a research project, not before the freeze. |
 | "The engine passes exactness on all practice traces, so it already matches the oracle" | Not quite: our exactness is measured against our own oracle (`dotc/oracle.py`, `model(...)` with all-row logits). The judge's oracle has not been published; that is why `tools/probe_oracle_style.py` (step 14) measures how often the other common style (`logits_to_keep=1`) would change a first token. |
+
+## Third pass (round 9, 18 Dec night): looking where we had not looked
+
+Method: list every layer of the system (hardware, numerics, scheduling, rules and scoring, robustness, report),
+mark what earlier rounds covered, and attack the gaps. Every scheduling idea is re-tested in the simulator at
+today's T4 costs (decode 20.97 ms, chunk 33.26 ms, inner chunk 28.79 ms, baseline 36.6 / 37.9 ms), on three seed
+sets (0-59, 100-159, 200-259), with the official points formula and guards. Then reflect on each verdict.
+
+### What limits the score now (simulator, worst-gap audits of the weak held-out traces)
+
+Pressure 101, 107 and 109 (4 steady streams + 1 newcomer) all have their worst gap = one newcomer chunk + one
+decode of each of the 4 steady streams (c + 4d, 118-124 ms in the simulator, 115-127 ms on the T4) against a
+baseline of ~190-205 ms, so they need <= ~102 ms for full points. This is the proven floor for one-at-a-time
+forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 of 40; 3 ms off a chunk about
++0.3; decode 18 ms + chunk 30 ms would be about +0.5. So only faster forward passes can still add points.
+
+### Verdicts
+
+| # | Area | Idea | Evidence | Verdict |
+|---|---|---|---|---|
+| 1 | Scheduling | **Wait for a steady stream to finish** before prefilling the newcomer, so its chunks run in rounds of 3 decodes (c + 3d ~ 96 ms). Rejected in round 8 by arithmetic (guard slack ~0.7 s); re-checked because the simulator shows the real Pressure TTFT-guard slack is 1.2-1.5 s on these traces. | Fixed waiting windows (0.6-2 s): -0.0 to -1.2 of 40, with 1-4 TTFT-guard failures per 60 traces. Even an engine told the exact guard limit (impossible in reality): -0.06 to +0.08. | **Rejected (measured)** |
+| 2 | Scheduling | **Protect streams that already started while their same-time peers still prefill** (attacks the start-up gap 3c + d). Rejected in round 4 at old costs; re-checked. | -0.07 / +0.04 / -0.02 of 40. Turning the cohort rule off instead: -0.4 to -1.4. | **Rejected (measured)**; the current rule stays |
+| 3 | Rules / metric | Nearest-rank p95 ignores the slowest request when a Burst has >= 20 requests. | Those traces are already at full points (2.7-5.2x). Exploiting it would also be gaming the metric. | **Rejected** |
+| 4 | Rules / metric | Estimate the guard by simulating the published baseline on the requests seen so far ("shadow baseline"). | Benchmark-specific, and row 1 shows no gain even with the exact limit. | **Rejected** |
+| 5 | Hardware | **Where does a decode's 19-21 ms go?** Never profiled at kernel level. Reading the 3.1 GB of weights at the T4's measured ~236 GB/s takes ~13 ms, so ~6-8 ms is something else: many small kernels, the eager attention, KV-cache concatenation, or GPU idle time while Python launches the eager attention. | Not measured yet. | **T4 probe written** (`tools/probe_kernels.py` Part A, notebook step 15c). If the GPU idles several ms per decode, the fix is fewer Python launches in the eager attention (same ops, same bits). |
+| 6 | Hardware + numerics | **Share each weight block between streams through the L2 cache, exactly.** Batching rows changes cuBLAS's kernel (all 5 shapes failed in `results/batch_probe.json`), but splitting a matrix into blocks of ROWS might keep the same kernel per output, so each output stays bit-identical. Then a round runs block by block, 4 streams per block: one read from memory (236 GB/s) and three from L2 (1,270 GB/s). No batching and no new kernels: only the order of the same calls changes. | Not measured yet. Paper estimate: the 4-stream weight-read time of a round could drop from ~52 ms to ~20 ms, so c + 4d of ~117 ms might fall to ~85 ms. | **T4 probe written** (Parts B and C). Build only if gate/up/down blocks are bitwise exact AND the round is <= 0.75x. Engineering: ~2 days (a multi-stream decode path with per-stream eager attention, checked bit for bit at build), so the decision must come by 20 Dec. |
+| 7 | Numerics | **Exact batching by reproducing cuBLAS's order of additions** in our own kernel (FPRev, USENIX ATC 2025, reveals the order with O(n) to O(n^2) test calls; tensor cores add in 4+1 groups on Volta-class GPUs). The synapse project does this on CPU ("row t of gemm equals gemv on row t, bit for bit"). | Would cut a round of 4 decodes to about one decode, the biggest possible win. But it needs a hand-written tensor-core kernel matching cuBLAS's split and order for 8 matrix shapes. | **Future work** (weeks, not days). Good for the report's "limits" section. |
+| 8 | Numerics | Accept an approximate (batched) token when the top-2 logit margin is large, recompute otherwise. | The approximate pass also writes slightly different KV-cache values, so every later token drifts and no margin can certify it. Safe only for the last token of a request: tiny gain. | **Rejected** |
+| 9 | Hardware | Lock GPU clocks (`nvidia-smi -lgc`), real-time CPU priority, or a keep-alive kernel between arrivals. | They change the judge's machine or could run into the judge's own baseline run. | **Rejected** (the idle clock drop is reported as a limit) |
+| 10 | Robustness | The partial-chunk graphs used a fixed 4.8 GB budget. On a GPU with less free memory (another process, a second model loaded) they could fill memory and leave too little for the timed runs. | Code review. | **Fixed:** budget = min(4.8 GB, free memory - 1.5 GB), recorded as `partial_budget_mib`; on the Colab T4 nothing changes. |
+| 11 | Robustness | Official Qwen canary (four reference tokens) to confirm our oracle. | Checked the organisers' Drive folder again on 18 Dec night: still only the participant kit. | Nothing to do |
+
+### Reflection
+
+- The scheduler is done: three different attacks on the last weak traces (rows 1, 2, 4) fail even with
+  information a real engine cannot have. This is a useful finding in itself for the report: the remaining loss
+  is a hardware floor, not a scheduling mistake.
+- The two new ideas that remain (rows 5 and 6) are both about the forward pass, not the scheduler, and both keep
+  every arithmetic operation identical to the oracle's. Row 6 is the unexpected one: it uses the hardware cache
+  instead of batching, so it never changes how any number is computed, only when.
+- One 3-minute T4 run (step 15c) answers both. Without it, the honest expectation is 38.7/40 on held-out traces.
+
+### Sources (third pass)
+
+- Jia et al., "Dissecting the NVIDIA Turing T4 GPU via Microbenchmarking" (2019): L2 4 MiB, L2 load bandwidth ~1,270 GB/s, global memory ~220 GiB/s measured (320 GB/s peak): https://arxiv.org/abs/1903.07486
+- Xie et al., "Revealing Floating-Point Accumulation Orders in Software/Hardware Implementations" (FPRev, USENIX ATC 2025): https://arxiv.org/abs/2411.00442
+- synapse PR 16, a batched gemm bit-identical to gemv on CPU (same operations in the same order): https://github.com/branes-ai/synapse/pull/16
+- "Cache-Resident LLM Inference in GB-Scale Last-Level Caches" (2026), keeping decode weights cache-resident (CPU LLC, batching): https://arxiv.org/abs/2606.25353
+- PyTorch SDPA with grouped-query attention (`enable_gqa`): https://dev-discuss.pytorch.org/t/added-grouped-query-attention-to-scaled-dot-product-attention-api/2340
