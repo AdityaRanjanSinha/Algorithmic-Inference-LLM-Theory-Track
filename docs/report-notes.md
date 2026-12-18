@@ -137,6 +137,12 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
   - Two CUDA streams (`results/concurrency_probe*.json`): running a newcomer's chunk beside the decodes is exact in every flavour but shortens a round by only 2.1% (equal priority; 0.3% in the second run; high priority and a helper thread were slower). Needed: >= 15%. **Rejected.** A 128-row GEMM is already close to the T4's compute limit, so the two jobs mostly compete for the same units. Green contexts are not available on this PyTorch build ("only supported on CUDA 12.8+", the wheel is cu126).
 - **Figures:** `python tools/make_figures.py` writes `results/figures/`: `pressure_gaps.png` (every steady gap, three variants), `burst_ttft.png` (TTFT per request, p95 lines), `decision_strip.png` (what ran inside the worst gap), `random_points.png` (points per held-out trace).
 
+### Round 9 (18 Dec, night): where the time goes, and merged kernels (needs a T4 run)
+- **Profile of one decode on the T4** (`results/kernel_probe_log.txt`, `tools/probe_kernels.py`): 20.9 ms = ~13.7 ms reading the weights (about 95% of the T4's real memory speed) + ~4.3 ms in ~1,300 tiny elementwise kernels + ~1 ms attention + ~1 ms idle. Good "measurement to mechanism" material: it explains why one-at-a-time decoding has a hard floor and where the remaining overhead sits.
+- **Rejected with numbers:** sharing weight blocks between streams through the 4 MiB L2 cache (only blocks too big for the cache keep the bits); waiting for a steady stream to finish before prefilling a newcomer (loses points even if the engine knew the guard limit); protecting already-started peers at start-up (noise). See docs/research-what-is-left.md "Third pass".
+- **Built:** merged elementwise kernels (`dotc/fused.py`) that repeat PyTorch's arithmetic step for step; checked bit for bit at build, automatic fallback. [T4: merged ON vs OFF decode and chunk times from step 5b; new practice and random numbers from steps 6 and 11]
+- **Safety:** the partial-chunk graph budget now leaves 1.5 GB of the GPU free for the timed runs on any machine.
+
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
 |---|---|---|

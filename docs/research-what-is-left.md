@@ -212,3 +212,26 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
 - synapse PR 16, a batched gemm bit-identical to gemv on CPU (same operations in the same order): https://github.com/branes-ai/synapse/pull/16
 - "Cache-Resident LLM Inference in GB-Scale Last-Level Caches" (2026), keeping decode weights cache-resident (CPU LLC, batching): https://arxiv.org/abs/2606.25353
 - PyTorch SDPA with grouped-query attention (`enable_gqa`): https://dev-discuss.pytorch.org/t/added-grouped-query-attention-to-scaled-dot-product-attention-api/2340
+
+### Round 9 T4 results (kernel probe, `results/kernel_probe_log.txt`)
+
+- **A decode at context ~600 (20.9 ms wall, 19.9 ms GPU busy, 1,593 kernels):** weight matrix-vector products
+  ~13.7 ms (3.09 GB at ~225 GB/s, about 95% of the T4's measured ~236 GB/s, so the oracle's own kernels cannot go
+  faster); ~1,300 small elementwise kernels 4.25 ms; attention in float32 ~1 ms; norms' reductions 0.46 ms; KV
+  concatenation 0.42 ms; GPU idle ~1 ms. Decode grows ~1.2 ms per 270 tokens of context (19.3 / 21.0 / 22.3 ms
+  at 300 / 600 / 830).
+- **An inner 128-token chunk (31.2 ms wall, 30.0 ms busy):** tensor-core matrix products ~18.6 ms, memory-efficient
+  attention 3.0 ms, elementwise 6.4 ms, KV concatenation 1.1 ms.
+- **Row 6 (L2 sharing) rejected:** splitting a matrix into row blocks keeps the bits only for k/v (already small),
+  gate/up at >= 1,120 rows (3.3 MiB) and down at >= 384 rows (6.6 MiB); q/o and the output head change bits at
+  every block size. With nothing exact that fits the 4 MiB L2, the interleaved round took the same 55.1 ms.
+- **Row 5 answered, and the one lever left: the ~1,300 small kernels.** Built in round 9 as **merged kernels**
+  (`dotc/fused.py`): RMSNorm with the residual add before it (9 kernels -> 5, the mean and rsqrt stay PyTorch's),
+  SiLU x up (2 -> 1), rotary embedding for q and k (10 -> 2). ~500 fewer kernels per forward. Each merged kernel
+  does the same IEEE operations in the same order with the same rounding points as PyTorch's separate kernels
+  (float32 math, round to half where PyTorch stores a half, no fused multiply-add), and SiLU uses the same CUDA
+  exp() as PyTorch's kernel. At graph build: SiLU is checked over all 65,536 half values, the other kernels on
+  random and extreme inputs, then the whole-forward self-check against transformers; any difference and the
+  engine keeps the unmerged graphs (`fused_note` says why). `DOTC_FUSED=0` turns it off. CPU tests: bit-identical
+  under Triton's interpreter (`tests/test_fused.py`). Simulator: decode -2 ms and chunk -2 ms is worth about
+  +0.4 of 40. **Needs a T4 run** (step 5b prints merged ON vs OFF times; then steps 6 and 11).

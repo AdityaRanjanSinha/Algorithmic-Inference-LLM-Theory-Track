@@ -1,0 +1,65 @@
+(T4, 18 Dec 2026, commit 0a9da07, tools/probe_kernels.py; pasted from the Colab output. The final-chunk line and the
+context-64 decode were measured right after a pause of a few seconds while the profiler summarised, i.e. during the
+GPU clock ramp-up seen in results/idle_probe.json; use the inner-chunk and context 300-830 numbers.)
+graphs: {'decode': True, 'chunk': True} (3 s)
+
+=== Part A: where the time goes ===
+decode at context ~600: wall 20.93 ms, GPU busy 19.9 ms, GPU idle inside the span 4.75 ms, 1593.0 kernels
+   matmul (weights)               14.60 ms
+   elementwise / copies            4.25 ms
+   reductions (norm, argmax)       0.46 ms
+   kv-cache concat / copy          0.42 ms
+   attention                       0.13 ms
+   other                           0.04 ms
+        7.303 ms  void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, fals
+        3.491 ms  std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __h
+        2.243 ms  std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half,
+        1.150 ms  void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native:
+        0.976 ms  void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float,
+        0.911 ms  std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, float, float, float
+
+128-token chunk, final (with output head): wall 46.77 ms, GPU busy 45.91 ms, GPU idle inside the span 2.96 ms, 1517.0 kernels
+   matmul (weights)               33.91 ms
+   elementwise / copies            9.08 ms
+   kv-cache concat / copy          1.72 ms
+   reductions (norm, argmax)       0.90 ms
+   other                           0.29 ms
+       15.456 ms  turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn
+        9.561 ms  turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn
+        4.840 ms  fmha_cutlassF_f16_aligned_32x128_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::
+        4.771 ms  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:
+        2.260 ms  turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn
+        1.724 ms  void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespa
+
+128-token chunk, inner (output head skipped): wall 31.22 ms, GPU busy 30.01 ms, GPU idle inside the span 2.23 ms, 1488.0 kernels
+   matmul (weights)               21.65 ms
+   elementwise / copies            6.40 ms
+   kv-cache concat / copy          1.13 ms
+   reductions (norm, argmax)       0.60 ms
+   other                           0.23 ms
+        9.089 ms  turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn
+        6.838 ms  turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn
+        3.278 ms  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:
+        3.010 ms  fmha_cutlassF_f16_aligned_32x128_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::
+        1.495 ms  turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn
+        1.126 ms  void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespa
+decode ms by context length: {64: 24.63, 300: 19.34, 600: 20.96, 830: 22.25}
+
+=== Part B: is a block of a weight matrix bitwise exact? ===
+layer0.q_proj          [1536, 1536]        4.50 MiB  exact block rows []  NOT exact [768, 384, 192, 96]
+layer0.k_proj          [256, 1536]         0.75 MiB  exact block rows [128, 64]  NOT exact []
+layer0.v_proj          [256, 1536]         0.75 MiB  exact block rows [128, 64]  NOT exact []
+layer0.o_proj          [1536, 1536]        4.50 MiB  exact block rows []  NOT exact [768, 384, 192, 96]
+layer0.gate_proj       [8960, 1536]       26.25 MiB  exact block rows [4480, 2240, 1120]  NOT exact [560, 280, 140, 70]
+layer0.up_proj         [8960, 1536]       26.25 MiB  exact block rows [4480, 2240, 1120]  NOT exact [560, 280, 140, 70]
+layer0.down_proj       [1536, 8960]       26.25 MiB  exact block rows [768, 384]  NOT exact [192, 96]
+(layers 14 and 27: identical verdicts)
+lm_head                [151936, 1536]    445.12 MiB  exact block rows []  NOT exact [75968, 37984, 18992, 9496, 4748, 2374, 1187]
+
+=== Part C: GEMV time of a 4-stream decode round ===
+one stream after another (today)        55.15 ms  (1.00x today)  kernels 788  blocked matrix types 0
+interleaved, whole matrices             55.07 ms  (1.00x today)  kernels 788  blocked matrix types 0
+interleaved, ~1 MiB blocks              55.06 ms  (1.00x today)  kernels 788  blocked matrix types 0
+interleaved, ~2 MiB blocks              55.09 ms  (1.00x today)  kernels 788  blocked matrix types 0
+interleaved, ~3 MiB blocks              55.07 ms  (1.00x today)  kernels 788  blocked matrix types 0
+(no exact block was small enough to fit the 4 MiB L2, so no matrix was blocked: interleaving alone gains nothing)

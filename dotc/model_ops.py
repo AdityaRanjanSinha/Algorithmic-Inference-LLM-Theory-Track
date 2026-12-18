@@ -22,6 +22,7 @@ import os
 import torch
 from transformers import DynamicCache
 
+from . import fused as _fused
 from .graphs import SegmentedForward, check_partial, self_check
 
 
@@ -36,13 +37,32 @@ def get_graphs(model, device, capture):
     _GRAPHS = model.__dict__.setdefault("_dotc_graphs", {})    # stored on the model object itself
     key = (str(device), bool(capture))
     if key not in _GRAPHS:
-        try:
-            seg1 = SegmentedForward(model, 1, device, capture)
-            seg128 = SegmentedForward(model, 128, device, capture)
-            status = self_check(model, device, seg1, seg128)
-        except Exception as e:                      # any failure: fall back to the plain forward
-            seg1 = seg128 = None
-            status = {"decode": False, "chunk": False, "error": repr(e)[:300]}
+        # Merged elementwise kernels (dotc/fused.py) first, if Triton is there and every kernel matches eager
+        # PyTorch bit for bit; then the whole-forward self-check. Any failure: the unmerged segments.
+        fuse, fuse_note = False, "off"
+        if capture and _fused.enabled(device):
+            try:
+                fuse, fuse_note = _fused.check_fused(model, device)
+            except Exception as e:
+                fuse, fuse_note = False, "error: " + repr(e)[:200]
+        seg1 = seg128 = None
+        status = {}
+        for f in ([True, False] if fuse else [False]):
+            try:
+                seg1 = SegmentedForward(model, 1, device, capture, fused=f)
+                seg128 = SegmentedForward(model, 128, device, capture, fused=f)
+                status = self_check(model, device, seg1, seg128)
+            except Exception as e:                  # any failure: fall back to the plain forward
+                seg1 = seg128 = None
+                status = {"decode": False, "chunk": False, "error": repr(e)[:300]}
+            if status.get("decode") and status.get("chunk"):
+                break
+            if f:
+                fuse_note = f"whole-forward self-check failed with merged kernels: {status}"
+                seg1 = seg128 = None
+                torch.cuda.empty_cache()
+        status["fused"] = bool(seg1 is not None and seg1.fused)
+        status["fused_note"] = fuse_note
         partial = {}
         if capture and status.get("decode") and status.get("chunk") and os.environ.get("DOTC_PARTIAL", "1") != "0":
             partial, pstat = build_partial(model, device, seg1)
@@ -107,7 +127,7 @@ def build_partial(model, device, seg1, lengths=range(1, 128)):
         if budget <= 0:
             break
         try:
-            seg = seg1 if n == 1 else SegmentedForward(model, n, device, True, pool=pool)
+            seg = seg1 if n == 1 else SegmentedForward(model, n, device, True, pool=pool, fused=seg1.fused)
             if check_partial(model, device, seg):
                 partial[n] = seg
             else:

@@ -5,7 +5,9 @@
 1. Builds the graphs and runs the bitwise self-check (prefill chunk and decode vs plain transformers).
 2. Times a decode and a 128-token chunk both ways (and, with graphs, a chunk inside a prompt, which skips the
    output head because nobody needs its token).
-3. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
+3. If the merged elementwise kernels are in use (dotc/fused.py, round 9): times the same graphs with them on and
+   off, alternately, so the difference is not a clock or temperature drift.
+4. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
 """
 import json
 import statistics
@@ -47,6 +49,56 @@ for name, ex in (("plain transformers", px), ("piecewise graphs", gx)):
     d, c, nf = bench(ex)
     print(f"{name:20s} decode {d:6.2f} ms   128-token chunk {c:6.2f} ms" +
           (f"   chunk inside a prompt (output head skipped) {nf:6.2f} ms" if nf else ""))
+
+
+
+def ab_fused():
+    """Merged kernels on vs off: the same graph code, measured alternately at context ~600 (round 9)."""
+    from transformers import DynamicCache
+    from dotc.graphs import SegmentedForward
+    from dotc.model_ops import get_graphs
+    gr = get_graphs(model, "cuda", True)
+    on = (gr["seg1"], gr["seg128"])
+    off = (SegmentedForward(model, 1, "cuda", True, fused=False), SegmentedForward(model, 128, "cuda", True, fused=False))
+    ids = torch.randint(1, model.config.vocab_size, (1, 128), device="cuda")
+    tok = torch.tensor([[1234]], device="cuda")
+
+    def fresh(seg128, ctx=512):
+        c = DynamicCache(config=model.config)
+        for _ in range(ctx // 128):
+            seg128.run(c, ids, c.get_seq_length(), logits=False)
+        return c
+
+    def timed(fn):
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        fn()
+        torch.cuda.synchronize()
+        return (time.perf_counter() - t0) * 1000
+
+    res = {"on": {"decode": [], "chunk": [], "chunk_nf": []}, "off": {"decode": [], "chunk": [], "chunk_nf": []}}
+    caches = {"on": fresh(on[1]), "off": fresh(off[1])}
+    for rnd in range(6):
+        for name, (s1, s128) in (("on", on), ("off", off)):
+            c = caches[name]
+            for _ in range(10):
+                res[name]["decode"].append(timed(lambda: s1.run(c, tok, c.get_seq_length())[0].item()))
+            base = c.get_seq_length()
+            for final in (True, False):
+                cc = DynamicCache(ddp_cache_data=[(l.keys[..., :base, :], l.values[..., :base, :]) for l in c.layers])
+                res[name]["chunk" if final else "chunk_nf"].append(
+                    timed(lambda: s128.run(cc, ids, base, logits=final)))
+    med = {k: {kk: round(statistics.median(v), 2) for kk, v in d.items()} for k, d in res.items()}
+    print(f"merged kernels ON : decode {med['on']['decode']:6.2f} ms   chunk {med['on']['chunk']:6.2f} ms   "
+          f"inner chunk {med['on']['chunk_nf']:6.2f} ms")
+    print(f"merged kernels OFF: decode {med['off']['decode']:6.2f} ms   chunk {med['off']['chunk']:6.2f} ms   "
+          f"inner chunk {med['off']['chunk_nf']:6.2f} ms   (same graphs, alternating, context ~520-580)")
+
+
+if gx.graph_status.get("fused"):
+    ab_fused()
+else:
+    print("merged kernels not in use:", gx.graph_status.get("fused_note"))
 
 from bench.prepare_inputs import ensure  # noqa: E402
 

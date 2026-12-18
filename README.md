@@ -22,6 +22,8 @@ Two smaller exact savings (round 8): chunks inside a prompt skip the output head
 
 3. **Piecewise CUDA graphs** (`dotc/graphs.py`, on for `optimized` and `ablation`, off for `baseline`). On the T4 a forward pass is mostly CPU time launching ~500 small GPU kernels. The graphs replay the same kernels with one launch per layer segment. Attention is left outside the graphs and runs exactly as transformers runs it, on the exact-length cache, so the arithmetic is unchanged. When the engine starts it compares graph and plain outputs bit for bit (prefill chunks and decodes); any difference switches graphs off. `DOTC_GRAPHS=0` switches them off by hand.
 
+   Round 9: inside the graphs, the small elementwise steps (residual add + RMSNorm parts, SiLU×up, rotary embedding) can run as merged Triton kernels (`dotc/fused.py`) that repeat PyTorch's float operations one for one (same float32 math, same rounding points, no fused multiply-add, the same `expf`). At start-up they are checked against PyTorch on all 65,536 half values for SiLU and on real layer inputs, then the whole forward is checked bit for bit; any difference falls back to the unmerged graphs. `DOTC_FUSED=0` switches them off by hand.
+
 ## Files
 
 | Path | What it is |
@@ -31,6 +33,7 @@ Two smaller exact savings (round 8): chunks inside a prompt skip the output head
 | `dotc/policy.py` | `BaselinePolicy` (reference) and `TwoClockPolicy` (ours) |
 | `dotc/model_ops.py` | The only code that calls the model; online timing estimates; turns CUDA graphs on only if they pass a bitwise self-check |
 | `dotc/graphs.py` | Piecewise CUDA graphs: everything except attention is replayed from captured graphs; attention runs normally on the exact-length cache |
+| `dotc/fused.py` | Round 9: merged elementwise Triton kernels that repeat PyTorch's float steps exactly, with their start-up check (`DOTC_FUSED=0` turns them off) |
 | `dotc/oracle.py` | Independent reference: each request alone, 128-token chunks, greedy |
 | `dotc/sim.py`, `bench/simulate.py` | Cost-model simulator that runs the same engine and policy code on a virtual clock |
 | `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |

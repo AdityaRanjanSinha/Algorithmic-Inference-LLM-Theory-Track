@@ -31,15 +31,21 @@ from transformers.masking_utils import create_causal_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb, eager_attention_forward
 
+from dotc import fused as _fused
+
 
 class SegmentedForward:
     """One Qwen2 forward for a single request and a fixed number of new tokens n (1 for decode, 128 for a chunk)."""
 
-    def __init__(self, model, n: int, device: str, capture: bool, pool=None, capture_stream=None):
+    def __init__(self, model, n: int, device: str, capture: bool, pool=None, capture_stream=None, fused=False):
         self.model = model
         self.n = n
         self.device = device
         self.capture = capture and str(device).startswith("cuda")
+        # fused=True: RMSNorm (with the residual add before it), SiLU*up and the rotary embedding run as merged
+        # kernels that repeat PyTorch's arithmetic step for step (dotc/fused.py). Same bits, ~500 fewer kernels.
+        self.fused = bool(fused)
+        self._pending = None          # (residual, mlp_out): the residual add is done inside the next norm
         cfg = model.config
         self.cfg = cfg
         self.core = model.model
@@ -58,6 +64,8 @@ class SegmentedForward:
         self.v = [None] * self.L
         self.h = [None] * (self.L + 1)
         self.graphs = None
+        if self.fused:
+            self._rope_strides = self._eager_rope_strides(heads, cfg.num_key_value_heads, hd, dtype)
         self.pool = pool          # shared CUDA-graph memory pool (graphs are only ever replayed one at a time)
         # Graphs captured on the same stream share cuBLAS's per-stream workspace, so they must never run at the
         # same time. Only the two-stream probe (tools/probe_concurrency.py) passes its own capture stream.
@@ -65,17 +73,44 @@ class SegmentedForward:
         if self.capture:
             self._capture()
 
+    def _eager_rope_strides(self, heads, kv_heads, hd, dtype):
+        """The strides eager apply_rotary_pos_emb gives q_embed and k_embed for this n (the merged rope kernel
+        writes the same layout, so the attention that follows sees an identical tensor)."""
+        n, dev = self.n, self.device
+        q = torch.zeros(1, n, heads * hd, dtype=dtype, device=dev).view(1, n, -1, hd).transpose(1, 2)
+        k = torch.zeros(1, n, kv_heads * hd, dtype=dtype, device=dev).view(1, n, -1, hd).transpose(1, 2)
+        cs = torch.zeros(1, n, hd, dtype=dtype, device=dev)
+        rq, rk = apply_rotary_pos_emb(q, k, cs, cs)
+        return rq.stride(), rk.stride()
+
     # ---------------------------------------------------------------- the pieces (same code as transformers)
+    def _norm(self, norm, x, residual=None):
+        """norm(residual + x) the transformers way, or merged; returns (normed, residual + x)."""
+        if self.fused:
+            return _fused.rms_norm(x, norm.weight, norm.variance_epsilon, residual=residual)
+        s = x if residual is None else residual + x
+        return norm(s), s
+
     def _pre_attention(self, i):
         layer = self.layers[i]
         attn = layer.self_attn
-        hidden = layer.input_layernorm(self.h[i])
+        if self._pending is not None:          # fused path: h[i] = residual + mlp_out, computed inside the norm
+            residual, mlp_out = self._pending
+            self._pending = None
+            hidden, self.h[i] = self._norm(layer.input_layernorm, mlp_out, residual)
+        else:
+            hidden, _ = self._norm(layer.input_layernorm, self.h[i])
         input_shape = hidden.shape[:-1]
         hidden_shape = (*input_shape, -1, attn.head_dim)
         q = attn.q_proj(hidden).view(hidden_shape).transpose(1, 2)
         k = attn.k_proj(hidden).view(hidden_shape).transpose(1, 2)
         v = attn.v_proj(hidden).view(hidden_shape).transpose(1, 2)
-        self.q[i], self.k[i] = apply_rotary_pos_emb(q, k, self.cos, self.sin)
+        if self.fused:
+            sq, sk = self._rope_strides
+            self.q[i] = _fused.rope(q, self.cos, self.sin, sq)
+            self.k[i] = _fused.rope(k, self.cos, self.sin, sk)
+        else:
+            self.q[i], self.k[i] = apply_rotary_pos_emb(q, k, self.cos, self.sin)
         self.v[i] = v
 
     def _post_attention(self, i):
@@ -83,14 +118,21 @@ class SegmentedForward:
         a = self.attn_out[i]
         a = a.reshape(*a.shape[:2], -1).contiguous()
         a = layer.self_attn.o_proj(a)
-        hidden = self.h[i] + a
-        residual = hidden
-        hidden = layer.post_attention_layernorm(hidden)
-        hidden = layer.mlp(hidden)
-        self.h[i + 1] = residual + hidden
+        if not self.fused:
+            hidden = self.h[i] + a
+            residual = hidden
+            hidden = layer.post_attention_layernorm(hidden)
+            hidden = layer.mlp(hidden)
+            self.h[i + 1] = residual + hidden
+            return
+        mlp = layer.mlp
+        hidden, residual = self._norm(layer.post_attention_layernorm, a, self.h[i])     # residual = h[i] + a
+        hidden = mlp.down_proj(_fused.silu_mul(mlp.gate_proj(hidden), mlp.up_proj(hidden)))
+        self._pending = (residual, hidden)     # h[i+1] = residual + hidden, done by the next norm
 
     def _segment(self, s):
         if s == 0:
+            self._pending = None
             self.embeds = self.core.embed_tokens(self.ids)
             self.h[0] = self.embeds
             self.cos, self.sin = self.core.rotary_emb(self.embeds, self.pos)
@@ -100,7 +142,12 @@ class SegmentedForward:
             self._pre_attention(s)
         else:
             self._post_attention(self.L - 1)
-            hidden = self.core.norm(self.h[self.L])
+            if self._pending is not None:
+                residual, mlp_out = self._pending
+                self._pending = None
+                hidden, self.h[self.L] = self._norm(self.core.norm, mlp_out, residual)
+            else:
+                hidden = self.core.norm(self.h[self.L])
             self.logits = self.model.lm_head(hidden[:, slice(0, None), :])   # logits_to_keep=0, as the default
             self.tok = self.logits[:, -1, :].argmax(dim=-1, keepdim=True)
 
