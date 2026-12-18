@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 import torch  # noqa: E402
 
 from bench.driver import WallClock, replay, warmup_fixture  # noqa: E402
-from bench.metrics import primary, summarize, trace_points  # noqa: E402
+from bench.metrics import primary, summarize, trace_points, worst_gap_contents  # noqa: E402
 from bench.run_practice import load_target  # noqa: E402
 from bench.traces import random_burst, random_pressure  # noqa: E402
 from dotc.engine import Engine  # noqa: E402
@@ -60,8 +60,11 @@ def timed(ctx, variant, fx, fam, oracle):
     if ctx.device.startswith("cuda"):
         torch.cuda.synchronize()
     eng = make_engine(ctx, variant)
+    eng.trace_on = fam == "pressure" and variant == "optimized"     # for the worst-gap audit
     run = replay(fx, eng, WallClock())
     s = summarize(run, oracle, fam)
+    if eng.trace_on:
+        s["worst_gap_audit"] = worst_gap_contents(run["steady"], eng.trace)
     tl = eng.ex.timing_log
     s["_decode_ms"] = [x[3] for x in tl if x[0] == "decode"]
     s["_chunk_ms"] = [x[3] for x in tl if x[0] == "chunk" and x[1] == 128]
@@ -172,6 +175,10 @@ def main():
               f"full marks {len(rows) - len(short)}/{len(rows)}   all exact: {all(r['min_exact'] == 1.0 for r in rows)}")
         for r in sorted(short, key=lambda r: r["points"]):
             print(f"   short: seed {r['seed']} {r['points']:5.2f} pts ({r['ratio']:.2f}x, {r['status']}) {r['shape']}")
+            for s in r["runs"].get("optimized", []):
+                a = s.get("worst_gap_audit")
+                if a:
+                    print(f"      worst gap {a[0]} ms on {a[1]}: " + "; ".join(a[3]))
     tot = sum(statistics.mean(r["points"] for r in out["traces"] if r["family"] == f)
               for f in ("burst", "pressure") if any(r["family"] == f for r in out["traces"]))
     print(f"latency points, mean over these traces: {tot:.2f}/40")

@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch  # noqa: E402
 
 from bench.driver import WallClock, replay, warmup_fixture  # noqa: E402
-from bench.metrics import summarize  # noqa: E402
+from bench.metrics import summarize, worst_gap_contents  # noqa: E402
 from dotc.oracle import oracle_for_fixture  # noqa: E402
 from submission import make_engine  # noqa: E402
 
@@ -107,23 +107,13 @@ def report(fam, fx, run, oracle, eng, show_decisions=0):
 
 
 def explain_worst_gap(run, eng):
-    """The decisions between the two commits that form the worst steady-stream gap (from the engine's trace)."""
-    commits = {}
-    for e in eng.trace:
-        if e["ev"] == "commit":
-            commits.setdefault(e["rid"], []).append(e["t_ms"])
-    worst = max(((b - a, rid, i) for rid in run["steady"] for i, (a, b) in enumerate(zip(commits.get(rid, []),
-                                                                                        commits.get(rid, [])[1:]))),
-                default=None)
-    if worst is None:
-        return
-    g, rid, i = worst
-    a, b = commits[rid][i], commits[rid][i + 1]
-    print(f"  worst steady gap {g:.1f} ms ({rid}, tokens {i + 1}->{i + 2}); what ran in between:")
-    for e in eng.trace:
-        if a <= e["t_ms"] <= b and e["ev"] in ("commit", "chunk", "prefix_hit", "admit"):
-            extra = e.get("why") or (f"{e.get('n')} prompt tokens" if e["ev"] == "chunk" else "")
-            print(f"    t={e['t_ms']:9.1f}  step {e['step']:4d}  {e['ev']:10s} {e['rid']:5s} {extra}")
+    """The forward passes between the two commits that form the worst steady-stream gap (from the engine's trace)."""
+    a = worst_gap_contents(run["steady"], eng.trace)
+    if a:
+        g, rid, i, ev = a
+        print(f"  worst steady gap {g} ms ({rid}, tokens {i + 1}->{i + 2}); forward passes in between:")
+        for e in ev:
+            print("    " + e)
 
 
 def main():

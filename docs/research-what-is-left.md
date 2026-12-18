@@ -140,3 +140,19 @@ Claude's **Research** mode in claude.ai (and the deep-research skill when sub-ag
 - PyTorch green contexts (beta): https://docs.pytorch.org/docs/2.12/generated/torch.cuda.green_contexts.GreenContext.html
 - Taming Bitwise Behavior in GPU Kernels with Tensor Core (2026), on why the kernel choice, not M itself, sets a GEMM's bits: https://arxiv.org/pdf/2609.11356
 - transformers `generate()` passes `logits_to_keep=1` (generation/utils.py, `_supports_logits_to_keep`) and chunks prefill with `prefill_chunk_size`.
+
+## Cross-check with an outside research report (18 Dec, user-supplied, partial run)
+
+The user ran a separate research session with the prompt in `research-mode-prompt.md` (the full deep-research run did not
+start, so it is targeted searches plus arithmetic). Point by point against this repository:
+
+| Its point | Verdict here |
+|---|---|
+| Lower bound: any extra item of length x inside a round of 4 live protected streams gives some stream a gap >= x + 4d; the 150 ms traces sit ~40 ms above the ~106 ms floor because two unprotected items land in one window | Agrees with our floor argument and is exactly the round-8 budget fix (`own_decode`: at most the chunk OR one extra decode per window). Added the audit it asks for: `bench/run_random.py` now records what ran inside each Pressure trace's worst gap (printed for traces short of full points), and the live check prints the same. |
+| Cost estimates should follow the card's temperature (hot T4 decodes ~7% slower) | Already so: online moving averages with weight 0.2 on each new measurement; warmup calibration only seeds them. |
+| Test for a clock penalty after idle; keep-alive kernel if it exists | New probe `tools/probe_idle.py` (notebook step 15b). Build only if the penalty is > 2 ms and the keep-alive removes it. |
+| Profile CPU gaps in a decode; full-decode graphs with KV as views of a flat buffer | Already measured: pipelined readback (CPU fully overlapped) only took decode 19.31 -> 18.90 ms, so CPU gaps are ~0.4 ms. Not worth the stride risk. |
+| Two streams / green contexts: small gain on a T4 because a 128-row GEMM is near the T4's roofline ridge (~128 vs ~200 FLOP/byte), so both jobs stream weights; cuBLAS reproducibility is only promised per SM count; graph hangs reported with green contexts | Plausible, and it lowers the expected gain of our probe. The probe stays (3 minutes) because it measures instead of guessing; green-context run now has a 5-minute timeout. PyTorch already keeps per-stream cuBLAS workspaces; we also capture the two graphs on separate streams. |
+| MPS, clock locking, L2 persistence | Agree: not applicable (root / 4 MB L2 vs 3 GB of weights / judge's machine). |
+| Exact batching by reproducing cuBLAS's reduction order (arXiv 2609.11356) | Agree: a research project, not before the freeze. |
+| "The engine passes exactness on all practice traces, so it already matches the oracle" | Not quite: our exactness is measured against our own oracle (`dotc/oracle.py`, `model(...)` with all-row logits). The judge's oracle has not been published; that is why `tools/probe_oracle_style.py` (step 14) measures how often the other common style (`logits_to_keep=1`) would change a first token. |

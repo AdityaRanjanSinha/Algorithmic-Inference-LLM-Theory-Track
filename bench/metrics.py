@@ -73,3 +73,30 @@ def trace_points(base_trials, opt_trials, family):
     B = med(base_trials, primary(family))
     T = med(opt_trials, primary(family))
     return 20.0 * min(1.0, B / (2.0 * max(0.001, T))), "ok"
+
+
+def worst_gap_contents(steady, trace):
+    """From an engine decision trace: the worst gap between two commits of a steady stream, and every forward
+    pass the engine ran inside it. Returns (gap_ms, stream, token_index, events) or None. Events are compact
+    strings like "decode s1 (gap clock: protected stream)" or "chunk d0 (128 tokens)"."""
+    commits = {}
+    for e in trace:
+        if e["ev"] == "commit":
+            commits.setdefault(e["rid"], []).append(e["t_ms"])
+    worst = max(((b - a, rid, i) for rid in steady for i, (a, b) in enumerate(zip(commits.get(rid, []),
+                                                                                commits.get(rid, [])[1:]))),
+                default=None)
+    if worst is None:
+        return None
+    g, rid, i = worst
+    a, b = commits[rid][i], commits[rid][i + 1]
+    ev = []
+    for e in trace:
+        if a < e["t_ms"] <= b:
+            if e["ev"] == "chunk":
+                ev.append(f"chunk {e['rid']} ({e.get('n')} tokens)")
+            elif e["ev"] == "commit" and not str(e.get("why", "")).startswith(("TTFT clock", "free")):
+                ev.append(f"decode {e['rid']} ({e.get('why', '')})")
+            elif e["ev"] == "prefix_hit":
+                ev.append(f"prefix hit {e['rid']}")
+    return round(g, 1), rid, i, ev
