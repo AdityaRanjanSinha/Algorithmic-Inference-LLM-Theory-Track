@@ -7,7 +7,9 @@
    output head because nobody needs its token).
 3. If the merged elementwise kernels are in use (dotc/fused.py, round 9): times the same graphs with them on and
    off, alternately, so the difference is not a clock or temperature drift.
-4. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
+4. If decode attention runs on the per-request float32 shadow (dotc/shadow.py, round 10): times decodes with it
+   on and off, alternately, at contexts of about 128, 512 and 1024 tokens.
+5. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
 """
 import json
 import statistics
@@ -99,6 +101,51 @@ if gx.graph_status.get("fused"):
     ab_fused()
 else:
     print("merged kernels not in use:", gx.graph_status.get("fused_note"))
+
+
+def ab_shadow():
+    """Decode attention on the float32 shadow vs PyTorch's own path (round 10): same decode graph, alternating
+    10 decodes each, 4 rounds, at three context lengths. The ON side includes building the shadow once."""
+    from transformers import DynamicCache
+    from dotc import shadow
+    from dotc.model_ops import get_graphs
+    gr = get_graphs(model, "cuda", True)
+    s1, s128 = gr["seg1"], gr["seg128"]
+    ids = torch.randint(1, model.config.vocab_size, (1, 128), device="cuda")
+    tok = torch.tensor([[1234]], device="cuda")
+
+    def timed(fn):
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        fn()
+        torch.cuda.synchronize()
+        return (time.perf_counter() - t0) * 1000
+
+    line = []
+    for ctx in (128, 512, 1024):
+        base = DynamicCache(config=model.config)
+        for _ in range(ctx // 128):
+            s128.run(base, ids, base.get_seq_length(), logits=False)
+        caches = {f: DynamicCache(ddp_cache_data=[(l.keys, l.values) for l in base.layers]) for f in (True, False)}
+        res = {True: [], False: []}
+        for rnd in range(4):
+            for flag in (True, False):
+                s1.shadow = flag
+                c = caches[flag]
+                for _ in range(10):
+                    res[flag].append(timed(lambda: s1.run(c, tok, c.get_seq_length())[0].item()))
+        shadow.release(caches[True])
+        on, off = statistics.median(res[True]), statistics.median(res[False])
+        line.append(f"~{ctx}: ON {on:6.2f} / OFF {off:6.2f} ms")
+    s1.shadow = bool(gx.graph_status.get("shadow"))
+    print("decode attention shadow, decode time by context: " + ";  ".join(line))
+    print(f"shadow counters: {shadow.STATS}, live now {shadow.live_bytes() // 2 ** 20} MiB")
+
+
+if gx.graph_status.get("shadow"):
+    ab_shadow()
+else:
+    print("decode attention shadow not in use:", gx.graph_status.get("shadow_note"))
 
 from bench.prepare_inputs import ensure  # noqa: E402
 

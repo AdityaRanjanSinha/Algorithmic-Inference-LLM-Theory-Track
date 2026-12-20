@@ -24,6 +24,8 @@ Two smaller exact savings (round 8): chunks inside a prompt skip the output head
 
    Round 9: inside the graphs, the small elementwise steps (residual add + RMSNorm parts, SiLU×up, rotary embedding) can run as merged Triton kernels (`dotc/fused.py`) that repeat PyTorch's float operations one for one (same float32 math, same rounding points, no fused multiply-add, the same `expf`). At start-up they are checked against PyTorch on all 65,536 half values for SiLU and on real layer inputs, then the whole forward is checked bit for bit; any difference falls back to the unmerged graphs. `DOTC_FUSED=0` switches them off by hand.
 
+   Round 10: on the T4, PyTorch computes a decode token's attention in float32 and, at every step, converts and copies the whole cache again (float16 to float32, 2 key/value heads to 12, keys times the scale). Those are element-by-element steps whose results never change for old tokens, so `dotc/shadow.py` keeps that float32 copy per request and adds only the new token each step; the same matrix products and softmax then run on the same numbers. It is checked bit for bit against the plain transformers decode at start-up (several contexts, 32 steps each) and falls back by itself. `DOTC_SHADOW=0` switches it off.
+
 ## Files
 
 | Path | What it is |
@@ -34,6 +36,7 @@ Two smaller exact savings (round 8): chunks inside a prompt skip the output head
 | `dotc/model_ops.py` | The only code that calls the model; online timing estimates; turns CUDA graphs on only if they pass a bitwise self-check |
 | `dotc/graphs.py` | Piecewise CUDA graphs: everything except attention is replayed from captured graphs; attention runs normally on the exact-length cache |
 | `dotc/fused.py` | Round 9: merged elementwise Triton kernels that repeat PyTorch's float steps exactly, with their start-up check (`DOTC_FUSED=0` turns them off) |
+| `dotc/shadow.py` | Round 10: decode attention on a per-request float32 copy of the cache that grows by one token per step (`DOTC_SHADOW=0` turns it off) |
 | `dotc/oracle.py` | Independent reference: each request alone, 128-token chunks, greedy |
 | `dotc/sim.py`, `bench/simulate.py` | Cost-model simulator that runs the same engine and policy code on a virtual clock |
 | `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |

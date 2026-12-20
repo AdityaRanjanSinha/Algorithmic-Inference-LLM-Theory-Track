@@ -150,6 +150,13 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
   - These practice and random numbers come from the final code, so the report's table can use them as they are.
 - **Safety:** the partial-chunk graph budget now leaves 1.5 GB of the GPU free for the timed runs on any machine.
 
+### Round 10 (20 Dec): decode attention without re-converting the whole cache (needs a T4 run)
+- **Finding (from PyTorch's source, v2.12.0 `attention.cpp` and `sdp_utils.cpp`, matched to the round-9 profile):** for a decode, transformers asks PyTorch for grouped-query attention (12 query heads, 2 key/value heads). On a T4 neither fused kernel accepts that (flash attention needs sm80+, the memory-efficient kernel needs equal head counts), so PyTorch runs its "math" fallback: convert the whole cache to float32, repeat the 2 heads to 12, multiply the keys by the scale, then two matrix products and a softmax. The first three steps touch every cached token again at every step (~29 KB per token per layer). That is why a decode grew by 5.5 us per token of context (19.3 / 21.0 / 22.3 ms at 300 / 600 / 830 tokens), and the float32 kernels in the profile (0.98 ms scale multiply, 0.91 ms float32 matrix-vector products at context 600) are this path.
+- **Built:** `dotc/shadow.py`. Those three steps are element by element, so an old token's float32 values never change. Each request keeps them in a float32 "shadow" (344 KB per token) and adds one row per step; the matrix products and softmax run on the same numbers with the same PyTorch calls and layout. `_safe_softmax` equals plain softmax here because a decode has no mask (no score is -inf). Checked at start-up against the plain transformers decode (contexts 1-700, 32 steps each, including a re-allocation); falls back by itself; freed when its request finishes; budget = free memory minus 1.5 GB, at most 4 GB.
+- **CPU tests:** bit-identical to PyTorch's math attention in float32 and float16, end-to-end engine exact, shadows freed, a too-small budget falls back with the same tokens, and a negative control (scale off by one part in a million) is caught.
+- **Simulator (round-9 T4 costs, decode slope 5.5 -> 1.8 us per token):** held-out seeds 100-109: 39.49 -> 39.73 of 40 (Pressure 19.68 -> 19.92; the single-newcomer traces gain because their steady streams have ~500-token contexts); seed sets 0-59 and 200-259: +0.03 (already near full points). Burst 104 (one 59-token request) is unchanged.
+- [T4: step 5b `'shadow': True`, ON vs OFF decode at ~128/512/1024 tokens; then steps 6 and 11]
+
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
 |---|---|---|

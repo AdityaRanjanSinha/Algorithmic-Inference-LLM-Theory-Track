@@ -69,13 +69,25 @@ class Engine:
             if self.policy.admit_mid_step:
                 self.admit()
         self._drain(0)                         # every token issued in this step is emitted in this step
-        self.active = [r for r in self.active if not r.done]
+        self._prune()
         self.step_no += 1
         self.counters["steps"] += 1
 
     # ------------------------------------------------------------------ helpers used by policies
+    def _prune(self) -> None:
+        """Drop finished requests from the active set and free their decode-attention shadows."""
+        release = getattr(self.ex, "release", None)
+        keep = []
+        for r in self.active:
+            if r.done:
+                if release is not None:
+                    release(r.cache)
+            else:
+                keep.append(r)
+        self.active = keep
+
     def admit(self) -> None:
-        self.active = [r for r in self.active if not r.done]
+        self._prune()
         while self.waiting and len(self.active) < self.max_active:
             r = self.waiting.pop(0)            # FIFO admission, same as the baseline
             r.admit_seq = self._admitted

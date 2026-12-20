@@ -23,7 +23,8 @@ import torch
 from transformers import DynamicCache
 
 from . import fused as _fused
-from .graphs import SegmentedForward, check_partial, self_check
+from . import shadow as _shadow
+from .graphs import SegmentedForward, check_partial, check_shadow, self_check
 
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
@@ -67,6 +68,18 @@ def get_graphs(model, device, capture):
         if capture and status.get("decode") and status.get("chunk") and os.environ.get("DOTC_PARTIAL", "1") != "0":
             partial, pstat = build_partial(model, device, seg1)
             status.update(pstat)
+        status["shadow"], status["shadow_note"] = False, "off"
+        if capture and status.get("decode") and _shadow.enabled():
+            # Decode attention on a per-request float32 shadow of the cache (dotc/shadow.py), only if a
+            # bit-for-bit comparison with the plain transformers decode passes on this machine.
+            _shadow.set_budget(shadow_budget_mib(device) * 2 ** 20)
+            try:
+                ok, note = check_shadow(model, device, seg1)
+            except Exception as e:
+                ok, note = False, "error: " + repr(e)[:200]
+            seg1.shadow = bool(ok)
+            status["shadow"], status["shadow_note"] = bool(ok), note
+            status["shadow_budget_mib"] = round(_shadow._BUDGET["bytes"] / 2 ** 20)
         if capture and status.get("decode") and status.get("chunk"):
             status["calibration_ms"] = calibrate(model, device, seg1, seg128)
         _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
@@ -112,6 +125,17 @@ def partial_budget_mib(device) -> float:
         return float(PARTIAL_MEM_BUDGET_MIB)
     free, _ = torch.cuda.mem_get_info()
     return max(0.0, min(float(PARTIAL_MEM_BUDGET_MIB), free / 2 ** 20 - RUNTIME_RESERVE_MIB))
+
+
+SHADOW_MAX_MIB = 4096              # at most this much for decode-attention shadows (344 KB per cached token)
+
+
+def shadow_budget_mib(device) -> float:
+    """Room for the shadows of running requests: what is free after the graphs, minus the runtime reserve."""
+    if not str(device).startswith("cuda"):
+        return float(SHADOW_MAX_MIB)
+    free, _ = torch.cuda.mem_get_info()
+    return max(0.0, min(float(SHADOW_MAX_MIB), free / 2 ** 20 - RUNTIME_RESERVE_MIB))
 
 
 def build_partial(model, device, seg1, lengths=range(1, 128)):
@@ -325,6 +349,11 @@ class RealExecutor:
             out_cache = out.past_key_values
         self._finish("decode", 1, _ctx(out_cache), t, ev0)
         return out_cache, nxt
+
+    def release(self, cache):
+        """A request finished: free its decode-attention shadow (the KV cache itself stays for prefix reuse)."""
+        if cache is not None:
+            _shadow.release(cache)
 
     def to_host(self, h) -> int:
         return int(h.item())

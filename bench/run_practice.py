@@ -63,10 +63,12 @@ def one_replay(ctx, variant, fixture, trace=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--inputs", default="public-inputs.json")
-    ap.add_argument("--out", default="results/practice.json")
+    ap.add_argument("--out", default=None, help="default results/practice.json (a --cpu-smoke run writes to /tmp instead)")
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--cpu-smoke", action="store_true")
     args = ap.parse_args()
+    if args.out is None:                    # a CPU smoke test must never overwrite the real T4 results
+        args.out = "/tmp/smoke_practice.json" if args.cpu_smoke else "results/practice.json"
 
     if args.cpu_smoke:
         from bench.traces import synthetic_public

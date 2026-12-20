@@ -93,12 +93,14 @@ def cost_from(samples_dec, samples_chunk, samples_nf=()):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default="results/random_t4.json")
+    ap.add_argument("--out", default=None, help="default results/random_t4.json (a --cpu-smoke run writes to /tmp instead)")
     ap.add_argument("--n", type=int, default=10, help="traces per family")
     ap.add_argument("--seed0", type=int, default=100, help="first seed (the tuner used 0-59)")
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--cpu-smoke", action="store_true")
     args = ap.parse_args()
+    if args.out is None:                    # a CPU smoke test must never overwrite the real T4 results
+        args.out = "/tmp/smoke_random_t4.json" if args.cpu_smoke else "results/random_t4.json"
 
     if args.cpu_smoke:
         from tests.helpers import tiny_qwen

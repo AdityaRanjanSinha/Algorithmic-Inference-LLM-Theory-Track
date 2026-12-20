@@ -25,6 +25,8 @@ eagerly, which is how the tests check that the segmentation reproduces transform
 """
 from __future__ import annotations
 
+import math
+
 import torch
 from transformers import DynamicCache
 from transformers.masking_utils import create_causal_mask
@@ -32,6 +34,7 @@ from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 from transformers.models.qwen2.modeling_qwen2 import apply_rotary_pos_emb, eager_attention_forward
 
 from dotc import fused as _fused
+from dotc import shadow as _shadow
 
 
 class SegmentedForward:
@@ -64,6 +67,14 @@ class SegmentedForward:
         self.v = [None] * self.L
         self.h = [None] * (self.L + 1)
         self.graphs = None
+        # shadow=True (decode only, set by model_ops after check_shadow passes): attention of the new token runs
+        # on a per-request float32 copy of the cache that grows by one row per token (dotc/shadow.py) instead
+        # of PyTorch re-converting the whole cache every step. Same numbers, same calls.
+        self.shadow = False
+        self._sh = None
+        self.heads, self.hd = heads, hd
+        self.groups = heads // cfg.num_key_value_heads
+        self.sf = math.sqrt(self.layers[0].self_attn.scaling)     # PyTorch: calculate_scale(...).sqrt()
         if self.fused:
             self._rope_strides = self._eager_rope_strides(heads, cfg.num_key_value_heads, hd, dtype)
         self.pool = pool          # shared CUDA-graph memory pool (graphs are only ever replayed one at a time)
@@ -155,6 +166,9 @@ class SegmentedForward:
         layer = self.layers[i]
         attn = layer.self_attn
         k, v = cache.update(self.k[i], self.v[i], attn.layer_idx)
+        if self._sh is not None:
+            _shadow.attend(self._sh, i, self.q[i], k, v, self.attn_out[i], self.sf, self.groups)
+            return
         out, _ = self.attn_fn(attn, self.q[i], k, v, mask, dropout=0.0, scaling=attn.scaling,
                               sliding_window=attn.sliding_window, position_ids=self.pos, use_cache=True)
         self.attn_out[i].copy_(out)
@@ -204,6 +218,9 @@ class SegmentedForward:
         self._run_segment(0)
         mask = create_causal_mask(config=self.cfg, inputs_embeds=self.embeds, attention_mask=None,
                                   past_key_values=cache, position_ids=self.pos)
+        self._sh = None
+        if self.shadow and self.n == 1 and mask is None:
+            self._sh = _shadow.get(cache, self.L, self.heads, self.hd, start + 1, self.device)
         for i in range(self.L - 1):
             self._attention(i, cache, mask)
             self._run_segment(i + 1)
@@ -297,3 +314,47 @@ def check_partial(model, device, seg: SegmentedForward, seed=0) -> bool:
                     and torch.equal(mine.layers[li].values, out.past_key_values.layers[li].values)):
                 return False
     return True
+
+
+@torch.inference_mode()
+def check_shadow(model, device, seg1: SegmentedForward, contexts=(1, 37, 130, 300, 700), steps=32, seed=0):
+    """Bit-for-bit check of decode attention on the per-request float32 shadow (dotc/shadow.py) against the plain
+    transformers forward: for prompts of several lengths, `steps` decodes in a row (the shadow is built on the
+    first one, then grows one token per step and is re-allocated bigger on the way), comparing every step's
+    logits. Returns (ok, reason). The shadow is switched on by the caller only if this passes."""
+    from transformers import DynamicCache
+    if seg1 is None or seg1.n != 1:
+        return False, "no decode graph"
+    if getattr(model.config, "_attn_implementation", None) != "sdpa":
+        return False, f"attention is {model.config._attn_implementation!r}, not sdpa"
+    vocab = model.config.vocab_size
+    g = torch.Generator().manual_seed(seed + 7)
+    old_extra, old_flag = _shadow.EXTRA, seg1.shadow
+    try:
+        for ci, plen in enumerate(contexts):
+            _shadow.EXTRA = 1 if ci % 2 else 64            # small spare room on some prompts: exercises growth
+            prompt = torch.randint(1, vocab, (plen,), generator=g).tolist()
+            ref = None
+            for s in range(0, plen, 128):
+                out = model(input_ids=torch.tensor([prompt[s:s + 128]], device=device), past_key_values=ref,
+                            use_cache=True)
+                ref = out.past_key_values
+            mine = DynamicCache(ddp_cache_data=[(l.keys, l.values) for l in ref.layers])
+            tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
+            seg1.shadow = True
+            for step in range(steps):
+                out = model(input_ids=tok, past_key_values=ref, use_cache=True)
+                ref = out.past_key_values
+                _, logits = seg1.run(mine, tok, mine.get_seq_length())
+                if seg1._sh is None:
+                    return False, (f"shadow not used at context {plen} (decode mask present, or budget "
+                                   f"{_shadow._BUDGET['bytes'] // 2 ** 20} MiB too small)")
+                if not torch.equal(logits, out.logits):
+                    return False, f"logits differ at context {plen}, step {step}"
+                tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
+            _shadow.release(mine)
+        return True, "ok"
+    finally:
+        _shadow.EXTRA = old_extra
+        seg1.shadow = old_flag
+        seg1._sh = None

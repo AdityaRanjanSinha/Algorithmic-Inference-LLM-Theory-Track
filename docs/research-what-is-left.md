@@ -245,3 +245,28 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   remaining unmerged pieces (the RMSNorm mean, softmax in attention) are reductions, whose summation order is
   PyTorch's own and is not guaranteed to be reproducible in a hand-written kernel, so merging them would put
   exactness at risk for well under 1 ms.
+
+## Round 10 (20 Dec): the decode's attention path
+
+- **What the T4 actually runs for a decode's attention.** transformers' sdpa wrapper passes `enable_gqa=True`
+  when there is no mask (every decode). PyTorch 2.12's backend choice (`sdp_utils.cpp`): flash attention needs
+  sm80+, the memory-efficient kernel requires equal query and key/value head counts for dense inputs
+  (`check_batch_size_and_num_heads_dense<false>`), so the T4 uses `_scaled_dot_product_attention_math`
+  (`attention.cpp`): `.to(float32)` of q, k, v; `q * sqrt(scale)`; `repeat_interleave` of k and v from 2 to 12
+  heads; `K^T * sqrt(scale)`; `matmul`; `_safe_softmax`; `matmul`; `.to(float16)`. Later prompt chunks have a
+  mask, so they use `repeat_kv` + the memory-efficient kernel (the `fmha_cutlassF` in the chunk profile).
+- **Cost model check.** The conversions, repetitions and scaling rewrite ~29 KB per cached token per layer at
+  every decode: 812 KB per token over 28 layers, ~3.7 us per token at the T4's ~220 GB/s, plus ~1.5 us for the
+  two products that must read the float32 copy anyway. Measured slope: 5.5 us per token. It matches.
+- **Exact way out:** keep the float32, 12-head, scaled keys and the float32 12-head values per request and add
+  one row per step (`dotc/shadow.py`). Element-by-element results are the same whenever they are computed; the
+  shadow uses the memory order PyTorch's own elementwise output has (TensorIterator keeps the input's layout),
+  so `torch.matmul` issues the same cuBLAS call with only a different distance between heads. Verified on CPU
+  against forced math attention; the T4 check at graph build compares with the plain transformers decode.
+- **Simulator:** +0.24 of 40 on the held-out seeds 100-109, +0.03 on two other seed sets.
+- **Considered and not built:** a preallocated float16 cache instead of `torch.cat` (~0.3 ms per decode, but
+  prefix reuse and adoption copy these tensors, so more risk for little gain); computing the output head on the
+  last rows only (the head is bandwidth-bound at ~2 ms whatever the row count, so nothing to win); a cheaper mask
+  call (18 us); merging the RMSNorm mean or the softmax (reductions: PyTorch's summation order cannot be
+  guaranteed in a hand-written kernel).
+
