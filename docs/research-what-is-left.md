@@ -275,3 +275,53 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   39.55). What is left: one 59-token request (24.2 ms vs ~21 needed) and the Pressure start-up gap (3 chunks +
   1 decode) on single-newcomer traces. Both are made of forwards that must stay identical to the oracle's.
 
+
+## Round 11 (20 Dec): stricter traces, and two ways to get exact batching back
+
+- **Strict traces** (`bench/strict.py`, 27 hand-built traces at the edges of the official envelope; simulator with
+  T4 cost tables from the round-10 logs; `bench/run_strict.py` runs them on the T4). Most still score 20/20. Two
+  kinds do not:
+  - a lone long prompt (or prompts that never overlap): B2/B4/B11 1.34x = 13.4/20. With nothing else running, the
+    only difference from the baseline is the speed of a 128-token chunk (ours ~26-29 ms, baseline ~36 ms);
+  - Pressure where the 4 steady streams have long prompts and few outputs: P4 (768 tokens, 12 outputs) 0.96x =
+    9.6/20, P2/P5 ~1.6-1.7x. The steady streams finish before newcomers pile up, so the baseline's worst gap stays
+    small (~113 ms), while ours is bounded below by a round of 4 single decodes (4 x 17.8 ms) plus a chunk.
+  Both limits come from running one request per forward, which the oracle's bits seemed to require.
+- **Where batching broke before, and where it might not.** Earlier probes compared 8 or 128 rows against ONE row
+  (a decode): cuBLAS then switches from a matrix-vector kernel to a tensor-core matrix kernel and the bits change.
+  Two cases were never tested:
+  1. *Several 128-row chunks in one product.* The tensor-core kernels add each output's K products in a fixed
+     chain of 8-wide steps; unless cuBLAS splits K between blocks (split-K), the chain does not depend on the
+     number of rows. Then the rows of a 768-row product equal the rows of six 128-row products, and a forward can
+     carry several chunks: linears over all rows, norms and attention per chunk with the oracle's shapes.
+     `tools/probe_multichunk.py` checks every projection shape, the norms, and whole forwards (on CPU the whole
+     multi-chunk forward already matches the chunk-by-chunk forward bit for bit).
+  2. *Several decode rows with the matrix-vector kernel's own order.* If we knew in which order cuBLAS's decode
+     kernel adds the products, a kernel of ours could read each weight once and compute every stream's row in
+     exactly that order. `tools/probe_gemv_order.py` recovers the order with FPRev's trick (Xie et al., USENIX ATC
+     2025): put +B and -B at two positions and a tiny u elsewhere; the u's that meet B before -B are swallowed, so
+     the output counts the products outside the subtree where the two positions meet. One call answers thousands
+     of such questions (one per output row); every pair is asked for the 1536-long rows, so the whole tree can be
+     rebuilt (`tools/gemv_order_fit.py`) and checked bit for bit offline on saved random inputs. Validated on CPU:
+     the rebuilt CPU order reproduces all 192 test outputs, with and without bias.
+- **Side finding:** Triton 3.7 compiles `tl.dot` for sm_75 to plain FMA instructions (no tensor cores), so a
+  hand-written Triton matrix kernel cannot copy cuBLAS's tensor-core arithmetic on the T4. Idea 1 therefore keeps
+  cuBLAS and only changes the row count; idea 2 needs no tensor cores (matrix-vector products use FMAs).
+
+## Round 12 (20 Dec): several chunks per forward, built behind a switch
+
+- `dotc/multi.py` + engine support (`DOTC_MULTI`, on by default, decided at graph build): full 128-token chunks the
+  policy runs back to back are collected and run as one forward. Built only if `failing_linears` (rows of each
+  projection with 256-1024 rows vs 128) and `check_multi` (whole passes vs plain transformers chunk by chunk:
+  every layer's K/V and the logits) pass bit for bit; kept only if a 6-chunk pass is faster than 6 single chunks.
+  Final chunks are finished by the single path's own last graph segment. Shorter last chunks stay on the single
+  path.
+- Collected chunks run before anything that needs them: any decode, any cache reuse, the end of the step, 8
+  chunks. With `DOTC_MULTI_FINALS` (on) a prompt's last chunk is held too, so streams that arrived together get
+  their first tokens from one pass and start streaming together (the Pressure start-up gap of 3 chunks + 1 decode
+  disappears when the steady prompts are full chunks).
+- Simulator (T4 costs, multi pass assumed 6 + 19 ms per chunk, to be replaced by the T4 calibration): lone
+  768-token prompt 1.34x -> 1.89x (13.4 -> 18.9/20); strict mean 18.16 -> 19.03; held-out random Burst 19.42 ->
+  19.56, Pressure 19.75 -> 19.88; no guard or exactness failure.
+- CPU: 28 tests (new `tests/test_multi.py`, including a negative control where one chunk's mask is wrong), stress
+  sweep 2415/2415 exact.
