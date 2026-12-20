@@ -361,3 +361,14 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   2415/2415 exact with batched decoding on.
 - Waiting on the T4: whether the broadcast call is exact and faster (probe_bcast_batch, and the build itself
   reports `bdecode_note`), and the GEMV summation order for the kernel.
+- Prepared for the T4 order data (20 Dec, later): `tools/gemv_family.py` names a matrix-vector kernel's
+  summation order as a parameter set (lanes L, vector width V, interleaved or blocked layout, one running sum /
+  one per vector slot / one per (iteration mod U, slot), how those are added up, lane tree by halving or
+  neighbours, warp combination), and `fit_shape` finds the sets whose tree equals the recovered tree (K = 1536) or
+  agrees with every anchor answer (K = 8960), and that reproduce cuBLAS's saved outputs; it writes
+  `dotc/gemv_params.json`. `dotc/gemv.py` is the Triton kernel for B rows that follows a parameter set with explicit
+  adds (fp16 x fp16 products are exact in float32, so FMA or not does not matter). Tested on CPU under the Triton
+  interpreter on the float32 sums before rounding (random fp16 outputs almost never reveal an order: the negative
+  control shows the float32 comparison does), and the fit recovers hidden orders from synthetic probe data.
+  `tools/check_gemv.py` is the T4 check (every row vs F.linear for B = 1..8 on real weights, timing, whole batched
+  decodes). If cuBLAS's order is outside the family, the fit says so and the family grows.
