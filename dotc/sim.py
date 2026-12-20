@@ -23,6 +23,8 @@ class CostModel:
     clone_ms: float = 0.3           # copying a cached prefix
     step_overhead: float = 0.2      # driver + Python per step
     head_skip_per_tok: float = 0.0  # saved per token when a non-final chunk skips the output head (0 = never)
+    multi_base: float = 0.0         # multi-chunk prefill (round 12): a pass of P full chunks costs
+    multi_per_chunk: float = 0.0    #   multi_base + P * multi_per_chunk; 0 = no multi pass in the simulation
 
     def decode(self, ctx: int) -> float:
         return self.decode_base + self.decode_per_ctx * ctx
@@ -54,12 +56,21 @@ def fake_token(seq: tuple) -> int:
     return hash(seq) % 50000
 
 
-class SimExecutor:
-    """Cache handle = tuple of all tokens in the cache."""
+class _SimCache:
+    """Cache handle: the tokens in the cache. Mutable, like transformers' DynamicCache (grows in place)."""
 
+    __slots__ = ("toks",)
+
+    def __init__(self, toks=()):
+        self.toks = tuple(toks)
+
+
+class SimExecutor:
     def __init__(self, clock: VirtualClock, cost: CostModel):
         self.clock = clock
         self.cost = cost
+        self.multi_ok = cost.multi_per_chunk > 0
+        self.multi_max = 8
 
     def now(self) -> float:
         return self.clock.now()
@@ -70,12 +81,40 @@ class SimExecutor:
     def est_chunk_ms(self, n: int, ctx: int, final: bool = True) -> float:
         return self.cost.chunk(n, ctx) - (0.0 if final else self.cost.head_skip_per_tok * n)
 
+    def est_multi_ms(self, P: int) -> float:
+        if P <= 0:
+            return 0.0
+        if P == 1:
+            return self.est_chunk_ms(128, 0, final=False)
+        return self.cost.multi_base + self.cost.multi_per_chunk * P
+
+    def new_cache(self):
+        return _SimCache()
+
+    @staticmethod
+    def _c(cache):
+        return cache if isinstance(cache, _SimCache) else _SimCache(cache or ())
+
     def prefill(self, cache, ids, final: bool = True):
-        cache = (cache or ()) + tuple(ids)
-        self.clock.advance(self.est_chunk_ms(len(ids), len(cache) - len(ids), final))
+        cache = self._c(cache)
+        ctx = len(cache.toks)
+        cache.toks = cache.toks + tuple(ids)
+        self.clock.advance(self.est_chunk_ms(len(ids), ctx, final))
         if not final and self.cost.head_skip_per_tok > 0:
-            return cache, SimLazy(fake_token(cache), len(ids))
-        return cache, fake_token(cache)
+            return cache, SimLazy(fake_token(cache.toks), len(ids))
+        return cache, fake_token(cache.toks)
+
+    def prefill_multi(self, items):
+        if len(items) == 1:
+            cache, ids, final = items[0]
+            return [self.prefill(cache, ids, final)[1]]
+        out = []
+        for cache, ids, final in items:
+            cache.toks = cache.toks + tuple(ids)
+            t = fake_token(cache.toks)
+            out.append(t if final or self.cost.head_skip_per_tok <= 0 else SimLazy(t, len(ids)))
+        self.clock.advance(self.est_multi_ms(len(items)))
+        return out
 
     def materialize(self, tok):
         if isinstance(tok, SimLazy):
@@ -84,9 +123,10 @@ class SimExecutor:
         return tok
 
     def decode(self, cache, tok):
-        cache = cache + (tok,)
-        self.clock.advance(self.cost.decode(len(cache)))
-        return cache, fake_token(cache)
+        cache = self._c(cache)
+        cache.toks = cache.toks + (tok,)
+        self.clock.advance(self.cost.decode(len(cache.toks)))
+        return cache, fake_token(cache.toks)
 
     def on_step(self):
         self.clock.advance(self.cost.step_overhead)
@@ -99,7 +139,8 @@ class SimExecutor:
 
     def clone(self, cache, length):
         self.clock.advance(self.cost.clone_ms)
-        return cache if length is None else cache[:length]
+        toks = self._c(cache).toks
+        return _SimCache(toks if length is None else toks[:length])
 
 
 def sim_oracle(prompt, out_n):

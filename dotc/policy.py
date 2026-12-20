@@ -135,7 +135,7 @@ class TwoClockPolicy:
         probe = self._oldest_paid_prefill(eng)
         chunk_ms = eng.est_cost("prefill", probe) if probe else eng.ex.est_chunk_ms(128, 0)
         G = max(self.gap_floor_ms, round_ms + self.chunk_allowance * chunk_ms)
-        t_step = eng.ex.now()
+        t_step = eng.now()
         work_at_start = eng.counters["decodes"] + eng.counters["chunks"]
         self.last = dict(step=eng.step_no, budget_ms=round(G, 1), protected=[r.rid for r in protected],
                          round_ms=round(round_ms, 1), chunk_ms=round(chunk_ms, 1))
@@ -144,7 +144,7 @@ class TwoClockPolicy:
             return [r for r in eng.active if r.decoding and r not in protected and not eng.is_free("decode", r)]
 
         def fits(cost):
-            now = eng.ex.now()
+            now = eng.now()
             if protected:   # the longest-waiting protected stream must still get its token within G
                 r0 = min(protected, key=lambda r: r.last_commit_ms)
                 # own_decode: its token arrives only after its own decode, which also takes time
@@ -160,7 +160,7 @@ class TwoClockPolicy:
                 return []
             factor = self.junior_factor if protected else self.junior_alone_factor
             wait = factor * (sum(eng.est_cost("decode", r) for r in js) + round_ms + chunk_ms)
-            now = eng.ex.now()
+            now = eng.now()
             return [r for r in sorted(js, key=lambda r: r.last_commit_ms)
                     if eng.can_commit(r) and now - r.last_commit_ms + upcoming_ms >= wait]
 

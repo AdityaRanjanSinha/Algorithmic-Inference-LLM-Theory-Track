@@ -11,6 +11,13 @@ Exactness argument (why outputs equal the oracle's): every model call the engine
 one request, one 128-token-aligned prefill chunk or one single-token decode, on a cache that holds
 exactly the tokens the oracle's cache would hold. Prefix reuse only copies KV values that were
 produced by the very same sequence of calls, so it changes WHEN work happens, not the arithmetic.
+
+Multi-chunk passes (round 12, only if the executor's build-time check passed): full 128-token chunks the
+policy runs back to back are collected and run as one forward pass (dotc/multi.py), in which the linear layers
+process all chunks' rows in one call while norms and attention stay per chunk with the oracle's shapes. On the
+T4 a matrix product's rows do not depend on the number of rows (checked per shape and on whole forwards), so
+each chunk gets the oracle's bits. The collected chunks run before anything that needs them: a prompt's last
+chunk, any decode, any reuse of a cache, and the end of the step.
 """
 from __future__ import annotations
 
@@ -44,6 +51,18 @@ class Engine:
         self.trace: list[dict] = []           # timestamped decisions, for the report and live check
         self.counters = defaultdict(int)
         self._why = ""
+        # multi-chunk prefill (round 12): full 128-token chunks are collected here instead of run one by one,
+        # and run as ONE forward pass when something needs their result (see _flush). Only if the executor has a
+        # checked multi-chunk forward (dotc/multi.py); the simulator can model one too.
+        self.multi = bool(getattr(executor, "multi_ok", False))
+        self.multi_max = int(getattr(executor, "multi_max", 8))
+        self._batch: list = []                # [(req, ids, final, why)]
+        self.pending_ms = 0.0                 # estimated GPU time of the collected chunks
+
+    def now(self) -> float:
+        """The executor's clock plus the estimated time of collected-but-not-yet-run chunks, so the policy's
+        budget checks see that work as already spent."""
+        return self.ex.now() + self.pending_ms
 
     # ------------------------------------------------------------------ driver entry point
     def step(self, arrivals, emit) -> None:
@@ -68,6 +87,7 @@ class Engine:
                 raise ValueError(kind)
             if self.policy.admit_mid_step:
                 self.admit()
+        self._flush()
         self._drain(0)                         # every token issued in this step is emitted in this step
         self._prune()
         self.step_no += 1
@@ -120,6 +140,9 @@ class Engine:
         if kind == "decode":
             return self.ex.est_decode_ms(len(r.prompt) + len(r.tokens))
         n = min(CHUNK, len(r.prompt) - r.pos)
+        if self.multi and n == CHUNK:          # marginal cost of one more chunk in the multi pass
+            P = len(self._batch)
+            return self.ex.est_multi_ms(P + 1) - self.ex.est_multi_ms(P)
         return self.ex.est_chunk_ms(n, r.pos, final=r.pos + n == len(r.prompt))
 
     # ------------------------------------------------------------------ actions
@@ -171,10 +194,18 @@ class Engine:
     def _prefill(self, r: Req) -> None:
         if not r.prefilling or not self.can_commit(r):
             return
-        if self.reuse and self._follow_or_jump(r):
-            return
+        batched = any(b[0] is r for b in self._batch)
+        if self.reuse and not batched:
+            if self._batch and self._might_reuse(r):
+                self._flush()                  # reuse copies caches: never from or into unfinished work
+            if self._follow_or_jump(r):
+                return
         n = min(CHUNK, len(r.prompt) - r.pos)
         final = r.pos + n == len(r.prompt)     # only the last chunk's token is committed now
+        if self.multi and n == CHUNK:
+            self._collect(r, n, final)
+            return
+        self._flush()
         r.cache, tok_h = self.ex.prefill(r.cache, r.prompt[r.pos:r.pos + n], final=final)
         r.pos += n
         r.computed_chunks += 1
@@ -190,6 +221,7 @@ class Engine:
     def _decode(self, r: Req) -> None:
         if not r.decoding or not self.can_commit(r):
             return
+        self._flush()
         if r.leader is not None:
             L = r.leader
             i = len(r.tokens)
@@ -211,6 +243,49 @@ class Engine:
         r.computed_decodes += 1
         self.counters["decodes"] += 1
         self._issue(r, tok_h)
+
+    # ------------------------------------------------------------------ multi-chunk prefill
+    def _collect(self, r: Req, n: int, final: bool) -> None:
+        """Add one full chunk of r to the multi pass. Its prompt position advances now (so the policy picks the
+        next chunk next), the K/V and token come when the pass runs. A prompt's last chunk runs the pass at once,
+        so its first token is never held back."""
+        if r.cache is None:
+            r.cache = self.ex.new_cache()
+        cost = self.est_cost("prefill", r)
+        self._batch.append((r, r.prompt[r.pos:r.pos + n], final, self._why))
+        self.pending_ms += cost
+        r.pos += n
+        if final or len(self._batch) >= self.multi_max:
+            self._flush()
+
+    def _flush(self) -> None:
+        if not self._batch:
+            return
+        batch, self._batch = self._batch, []
+        self.pending_ms = 0.0
+        toks = self.ex.prefill_multi([(r.cache, ids, final) for r, ids, final, _ in batch])
+        if len(batch) > 1:
+            self.counters["multi_passes"] += 1
+            self.counters["multi_chunks"] += len(batch)
+        ends = {}
+        for (r, ids, final, why), tok_h in zip(batch, toks):
+            ends[r] = ends.get(r, r.pos - sum(len(b[1]) for b in batch if b[0] is r)) + len(ids)
+            r.computed_chunks += 1
+            self.counters["chunks"] += 1
+            if self.reuse:
+                if self._prefix.setdefault(self._key(r, ends[r]), (r, tok_h))[0] is r:
+                    self._version += 1
+            self._why = why
+            self._log("chunk", r, n=len(ids), multi=len(batch))
+            if final:
+                r.next_input = tok_h
+                self._issue(r, tok_h)
+
+    def _might_reuse(self, r: Req) -> bool:
+        """Could _follow_or_jump act for r (identical prompt or stored prefix)? Then the batch must run first."""
+        if r.leader is not None or (r.pos == 0 and self._identical_leader(r) is not None):
+            return True
+        return self._lookup(r)[0] > r.pos or any(b[0].prompt[:CHUNK] == r.prompt[:CHUNK] for b in self._batch)
 
     # ------------------------------------------------------------------ reuse
     def _key(self, r: Req, b: int):

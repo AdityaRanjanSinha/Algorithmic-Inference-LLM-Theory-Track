@@ -223,13 +223,17 @@ def test_skipped_output_head_exact_and_prefix_token_materialized():
           dict(request_id="b", arrival_ms=1, prompt_ids=long[:256], output_tokens=4),   # = 2 stored chunks
           dict(request_id="c", arrival_ms=2, prompt_ids=long[:128], output_tokens=3),   # = 1 stored chunk
           dict(request_id="d", arrival_ms=3, prompt_ids=long[:128] + [5, 6, 7], output_tokens=3)]
-    for pol in (TwoClockPolicy(), BaselinePolicy()):
-        ex = RealExecutor(model, "cpu", graphs=True)
-        eng = Engine(ex, pol, reuse=True)
-        got = replay(fx, eng, WallClock())
-        assert got["token_ids"] == oracle_for_fixture(model, "cpu", fx)
-        assert any(k == "chunk_nf" for k, *_ in ex.timing_log)          # the head really was skipped
-        assert eng.counters["materialized_tokens"] >= 1                  # and computed when a prefix needed it
+    for multi in (False, True):          # single-chunk path, and full chunks gathered into multi passes
+        for pol in (TwoClockPolicy(), BaselinePolicy()):
+            ex = RealExecutor(model, "cpu", graphs=True)
+            ex.multi_ok = ex.multi_ok and multi
+            eng = Engine(ex, pol, reuse=True)
+            got = replay(fx, eng, WallClock())
+            assert got["token_ids"] == oracle_for_fixture(model, "cpu", fx)
+            # the head really was skipped (the baseline policy runs one chunk per step, so never a multi pass)
+            kind = "multi" if multi and isinstance(pol, TwoClockPolicy) else "chunk_nf"
+            assert any(k == kind for k, *_ in ex.timing_log)
+            assert eng.counters["materialized_tokens"] >= 1             # and computed when a prefix needed it
     for seed in range(3):
         fx = random_fixture(seed)
         got = replay(fx, Engine(RealExecutor(model, "cpu", graphs=True), TwoClockPolicy()), WallClock())

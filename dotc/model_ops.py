@@ -23,13 +23,14 @@ import torch
 from transformers import DynamicCache
 
 from . import fused as _fused
+from . import multi as _multi
 from . import shadow as _shadow
 from .graphs import SegmentedForward, check_partial, check_shadow, self_check
 
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
 # in the same worker (warmup -> timed replays). They only steer the scheduler's budget, never the tokens.
-_PRIOR = {"decode": 25.0, "chunk": 45.0, "chunk_nf": 40.0}
+_PRIOR = {"decode": 25.0, "chunk": 45.0, "chunk_nf": 40.0, "multi_base": 8.0, "multi_per_chunk": 22.0}
 
 
 # Piecewise-graph forwards are built once per model and device (capturing takes a few seconds, done during the
@@ -80,16 +81,40 @@ def get_graphs(model, device, capture):
             seg1.shadow = bool(ok)
             status["shadow"], status["shadow_note"] = bool(ok), note
             status["shadow_budget_mib"] = round(_shadow._BUDGET["bytes"] / 2 ** 20)
+        mf = None
+        status["multi"], status["multi_note"] = False, "off"
+        if status.get("chunk") and _multi.enabled():
+            mf, status["multi"], status["multi_note"], status["multi_slice"] = build_multi(model, device, seg128)
         if capture and status.get("decode") and status.get("chunk"):
-            status["calibration_ms"] = calibrate(model, device, seg1, seg128)
+            status["calibration_ms"] = calibrate(model, device, seg1, seg128, mf if status["multi"] else None)
+            cal = status["calibration_ms"]
+            if status["multi"] and cal.get("multi_6", 0) > 0.95 * 6 * cal["chunk_nf"]:
+                # exact but not faster than six single chunks on this machine: keep the single path
+                status["multi"] = False
+                status["multi_note"] = f"exact but no faster (6 chunks: {cal['multi_6']} ms vs 6 x {cal['chunk_nf']})"
         _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
                             seg128=seg128 if status.get("chunk") else None,
-                            partial=partial,
+                            partial=partial, multi=mf if status["multi"] else None,
                             status=dict(status, captured=bool(capture)))
     return _GRAPHS[key]
 
 
-def calibrate(model, device, seg1, seg128, reps=3):
+def build_multi(model, device, seg128):
+    """The multi-chunk forward (dotc/multi.py), kept only if whole passes match the plain chunk-by-chunk forward
+    bit for bit on this machine. Projections whose rows change with the row count run per chunk; if that leaves
+    nothing shared (every projection per chunk), there is nothing to gain and the multi path stays off."""
+    try:
+        bad = _multi.failing_linears(model, device)
+        if len(bad) == len(_multi.LINEARS):
+            return None, False, "no projection keeps its bits with more rows", bad
+        mf = _multi.MultiForward(model, device, fused=seg128.fused, slice_linear=bad)
+        ok, note = _multi.check_multi(model, device, mf, lambda st: seg128.finish(st)[1])
+        return mf, bool(ok), note, bad
+    except Exception as e:
+        return None, False, "error: " + repr(e)[:200], []
+
+
+def calibrate(model, device, seg1, seg128, mf=None, reps=3):
     """Time the graph forwards once at build time (during warmup) and seed the scheduler's cost estimates with
     them, so the very first timed replay already budgets with this GPU's real costs instead of rough guesses.
     Random ids on a scratch cache; nothing here is prompt-derived."""
@@ -109,7 +134,18 @@ def calibrate(model, device, seg1, seg128, reps=3):
     tok = seg128.tok.clone()
     dec = [timed(lambda: seg1.run(cache, tok, cache.get_seq_length())) for _ in range(3 * reps)]
     out = dict(decode=statistics.median(dec), chunk=statistics.median(fin), chunk_nf=statistics.median(nf))
-    _PRIOR.update(out)
+    if mf is not None:          # a multi pass of P chunks ~ base + P * per_chunk; measured at P = 2 and 6
+        t = {}
+        for P in (2, 6):
+            def one(P=P):
+                c = DynamicCache(config=model.config)
+                mf.run([(c, ids[0].tolist(), 128 * j) for j in range(P)])
+            one()
+            t[P] = statistics.median(timed(one) for _ in range(reps))
+        per = max(1.0, (t[6] - t[2]) / 4)
+        out["multi_per_chunk"], out["multi_base"] = per, max(0.0, t[2] - 2 * per)
+        out["multi_2"], out["multi_6"] = t[2], t[6]
+    _PRIOR.update({k: v for k, v in out.items() if k in _PRIOR})
     return {k: round(v, 2) for k, v in out.items()}
 
 
@@ -198,11 +234,15 @@ class RealExecutor:
         self.seg1 = self.seg128 = None
         self.partial = {}
         self.graph_status = {"enabled": False}
+        self.mf = None
         if graphs:
             gr = get_graphs(model, device, capture=self.cuda)
             self.seg1, self.seg128 = gr["seg1"], gr["seg128"]
             self.partial = gr.get("partial", {})
+            self.mf = gr.get("multi")
             self.graph_status = dict(gr["status"], enabled=True)
+        self.multi_ok = self.mf is not None and self.seg128 is not None
+        self.multi_max = _multi.max_chunks()
         if pipeline is None:
             pipeline = self.cuda and os.environ.get("DOTC_PIPELINE", "0") == "1"
         self.pipeline = bool(pipeline)
@@ -217,6 +257,8 @@ class RealExecutor:
         self._chunk_ema = _PRIOR["chunk"]     # full 128-token chunk that ends a prompt (computes logits)
         self._chunk_nf_ema = _PRIOR["chunk_nf"]   # full 128-token chunk inside a prompt (output head skipped)
         self.skip_head = os.environ.get("DOTC_SKIP_HEAD", "1") != "0"
+        self._multi_base = _PRIOR["multi_base"]
+        self._multi_per = _PRIOR["multi_per_chunk"]
         self.alpha = 0.2
         self.timing_log = []    # (kind, tokens, ctx, ms) for calibration and the report
 
@@ -232,6 +274,14 @@ class RealExecutor:
         if n == 128 and not final and self.seg128 is not None and self.skip_head:
             return self._chunk_nf_ema
         return max(self._dec_ema, self._chunk_ema * n / 128.0)
+
+    def est_multi_ms(self, P: int) -> float:
+        """Estimated time of one multi pass of P full chunks (P = 1 runs on the single-chunk path)."""
+        if P <= 0:
+            return 0.0
+        if P == 1:
+            return self._chunk_nf_ema if (self.seg128 is not None and self.skip_head) else self._chunk_ema
+        return self._multi_base + self._multi_per * P
 
     def _sync(self):
         if self.cuda:
@@ -272,6 +322,9 @@ class RealExecutor:
         elif kind == "chunk_nf":
             self._chunk_nf_ema += self.alpha * (ms - self._chunk_nf_ema)
             _PRIOR["chunk_nf"] = self._chunk_nf_ema
+        elif kind == "multi":
+            self._multi_per += self.alpha * ((ms - self._multi_base) / n - self._multi_per)
+            _PRIOR["multi_per_chunk"] = self._multi_per
         elif n == 128:
             self._chunk_ema += self.alpha * (ms - self._chunk_ema)
             _PRIOR["chunk"] = self._chunk_ema
@@ -325,6 +378,37 @@ class RealExecutor:
             out_cache = out.past_key_values
         self._finish(kind, len(ids), _ctx(out_cache), t, ev0)
         return out_cache, tok
+
+    def new_cache(self):
+        return DynamicCache(config=self.model.config)
+
+    @torch.inference_mode()
+    def prefill_multi(self, items):
+        """items: [(cache, ids, final)], full 128-token chunks in the order the single path would run them. One
+        chunk: the single path. Several: one multi pass (dotc/multi.py), then each final chunk is finished with
+        the single path's own last graph segment (its token), and the others keep a lazy token."""
+        if len(items) == 1:
+            cache, ids, final = items[0]
+            return [self.prefill(cache, ids, final=final)[1]]
+        t = self.now()
+        ev0 = self._start()
+        seen = {}
+        pieces = []
+        for cache, ids, _ in items:
+            k = id(cache)
+            start = seen.get(k, cache.get_seq_length())
+            pieces.append((cache, ids, start))
+            seen[k] = start + len(ids)
+        stashes = self.mf.run(pieces)
+        toks = []
+        for (cache, ids, final), st in zip(items, stashes):
+            if final:
+                tok, _ = self.seg128.finish(st)
+                toks.append(tok.clone())
+            else:
+                toks.append(LazyToken(self.seg128, st))
+        self._finish("multi", len(items), -1, t, ev0)
+        return toks
 
     @torch.inference_mode()
     def materialize(self, tok):

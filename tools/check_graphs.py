@@ -9,7 +9,9 @@
    off, alternately, so the difference is not a clock or temperature drift.
 4. If decode attention runs on the per-request float32 shadow (dotc/shadow.py, round 10): times decodes with it
    on and off, alternately, at contexts of about 128, 512 and 1024 tokens.
-5. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
+5. If several full prompt chunks can share one forward pass (dotc/multi.py, round 12): times a 768-token prompt
+   as 6 single chunks vs one multi pass, and 2 chunks vs one pass of 2, alternately.
+6. Runs 6 public-burst requests through the graph path and the plain path and compares every token.
 """
 import json
 import statistics
@@ -148,6 +150,49 @@ if gx.graph_status.get("shadow"):
     ab_shadow()
 else:
     print("decode attention shadow not in use:", gx.graph_status.get("shadow_note"))
+
+def ab_multi():
+    """A 768-token prompt: 6 chunks one by one on the graph path vs one multi pass (round 12), alternately; and
+    2 chunks vs a pass of 2 (what a step with a small budget would do)."""
+    ids = torch.randint(1, model.config.vocab_size, (768,)).tolist()
+
+    def single(P):
+        c = gx.new_cache()
+        for j in range(P):
+            gx.prefill(c, ids[128 * j:128 * (j + 1)], final=j == P - 1)
+        return c
+
+    def multi(P):
+        c = gx.new_cache()
+        gx.prefill_multi([(c, ids[128 * j:128 * (j + 1)], j == P - 1) for j in range(P)])
+        return c
+
+    def timed(fn):
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        fn()
+        torch.cuda.synchronize()
+        return (time.perf_counter() - t0) * 1000
+
+    res = {}
+    for P in (2, 6):
+        for name, fn in (("single", single), ("multi", multi)):
+            fn(P)
+        r = {"single": [], "multi": []}
+        for _ in range(5):
+            for name, fn in (("single", single), ("multi", multi)):
+                r[name].append(timed(lambda: fn(P)))
+        res[P] = {k: round(statistics.median(v), 1) for k, v in r.items()}
+    print("multi-chunk prefill: " + ";  ".join(f"{P} chunks: one by one {v['single']} ms, one pass {v['multi']} ms "
+                                             f"({v['single'] / v['multi']:.2f}x)" for P, v in res.items()))
+    print("multi calibration:", {k: v for k, v in gx.graph_status.get("calibration_ms", {}).items() if "multi" in k},
+          "per-chunk projections:", gx.graph_status.get("multi_slice"))
+
+
+if gx.graph_status.get("multi"):
+    ab_multi()
+else:
+    print("multi-chunk prefill not in use:", gx.graph_status.get("multi_note"))
 
 from bench.prepare_inputs import ensure  # noqa: E402
 
