@@ -18,6 +18,13 @@ process all chunks' rows in one call while norms and attention stay per chunk wi
 T4 a matrix product's rows do not depend on the number of rows (checked per shape and on whole forwards), so
 each chunk gets the oracle's bits. The collected chunks run before anything that needs them: a prompt's last
 chunk, any decode, any reuse of a cache, and the end of the step.
+
+Batched decodes (round 13, only if the executor has a checked batched decode, dotc/bdecode.py): the decodes the
+policy asks for back to back (one per stream) are collected and run as ONE pass in which each weight matrix is
+read once for all streams, while every row keeps the bits of its own single-stream decode. The collected decodes
+run before any prompt chunk, before a second decode of the same stream, before anything reads a collected
+token, and at the end of the step. A collected decode's token is emitted when its pass has run (nothing ready is
+held back: the token does not exist before that).
 """
 from __future__ import annotations
 
@@ -61,11 +68,18 @@ class Engine:
         self.multi_finals = bool(getattr(executor, "multi_finals", False))
         self._batch: list = []                # [(req, ids, final, why)]
         self.pending_ms = 0.0                 # estimated GPU time of the collected chunks
+        # batched decode (round 13): decodes of different streams collected and run as one pass (_flush_decodes)
+        self.bdec = bool(getattr(executor, "bdecode_ok", False)) and not self.pipeline
+        self.bdec_max = int(getattr(executor, "bdecode_max", 8))
+        self._dbatch: list = []               # [(req, index of its placeholder in req.tokens, why)]
+        self._dset: set = set()
+        self.dpending_ms = 0.0                # estimated GPU time of the collected decodes
+        self._late_release: list = []         # finished requests whose last decode is still collected
 
     def now(self) -> float:
         """The executor's clock plus the estimated time of collected-but-not-yet-run chunks, so the policy's
         budget checks see that work as already spent."""
-        return self.ex.now() + self.pending_ms
+        return self.ex.now() + self.pending_ms + self.dpending_ms
 
     # ------------------------------------------------------------------ driver entry point
     def step(self, arrivals, emit) -> None:
@@ -91,6 +105,7 @@ class Engine:
             if self.policy.admit_mid_step:
                 self.admit()
         self._flush()
+        self._flush_decodes()
         self._drain(0)                         # every token issued in this step is emitted in this step
         self._prune()
         self.step_no += 1
@@ -103,7 +118,9 @@ class Engine:
         keep = []
         for r in self.active:
             if r.done:
-                if release is not None:
+                if r in self._dset:                # its last decode is collected, not run yet
+                    self._late_release.append(r)
+                elif release is not None:
                     release(r.cache)
             else:
                 keep.append(r)
@@ -141,12 +158,27 @@ class Engine:
         if self.is_free(kind, r):
             return 0.0
         if kind == "decode":
-            return self.ex.est_decode_ms(len(r.prompt) + len(r.tokens))
+            if self.bdec and r not in self._dset and len(self._dbatch) < self.bdec_max:
+                ctxs = [self._ctx(b[0]) for b in self._dbatch]   # marginal cost of one more row in the pass
+                return self.ex.est_bdecode_ms(ctxs + [self._ctx(r)]) - self.ex.est_bdecode_ms(ctxs)
+            return self.ex.est_decode_ms(self._ctx(r))
         n = min(CHUNK, len(r.prompt) - r.pos)
         if self.multi and n == CHUNK:          # marginal cost of one more chunk in the multi pass
             P = len(self._batch)
             return self.ex.est_multi_ms(P + 1) - self.ex.est_multi_ms(P)
         return self.ex.est_chunk_ms(n, r.pos, final=r.pos + n == len(r.prompt))
+
+    def _ctx(self, r: Req) -> int:
+        return len(r.prompt) + len(r.tokens)
+
+    def est_round_ms(self, rs) -> float:
+        """GPU time of one decode for every request in rs: one batched pass per bdec_max streams if batched
+        decoding is on, else one decode after another."""
+        rs = [r for r in rs if not self.is_free("decode", r)]
+        if not self.bdec:
+            return sum(self.ex.est_decode_ms(self._ctx(r)) for r in rs)
+        ctxs = [self._ctx(r) for r in rs]
+        return sum(self.ex.est_bdecode_ms(ctxs[i:i + self.bdec_max]) for i in range(0, len(ctxs), self.bdec_max))
 
     # ------------------------------------------------------------------ actions
     def _commit(self, r: Req, tok: int) -> None:
@@ -190,6 +222,8 @@ class Engine:
                 r.first_commit_ms = r.last_commit_ms
 
     def _resolved(self, L: Req, i: int):
+        if L.tokens[i] is None and L in self._dset:
+            self._flush_decodes()
         if L.tokens[i] is None:
             self._drain(0)
         return L.tokens[i]
@@ -197,6 +231,7 @@ class Engine:
     def _prefill(self, r: Req) -> None:
         if not r.prefilling or not self.can_commit(r):
             return
+        self._flush_decodes()                  # collected decodes run before any prompt work
         batched = any(b[0] is r for b in self._batch)
         if r.pos >= len(r.prompt):             # whole prompt collected: its token comes with the pass
             self._flush()
@@ -244,11 +279,55 @@ class Engine:
             r.next_input = self.ex.token_handle(L.tokens[-1])
             r.leader = None
             self._log("adopt", r)
+        if self.bdec:
+            self._collect_decode(r)
+            return
         r.cache, tok_h = self.ex.decode(r.cache, r.next_input)
         r.next_input = tok_h
         r.computed_decodes += 1
         self.counters["decodes"] += 1
         self._issue(r, tok_h)
+
+    # ------------------------------------------------------------------ batched decode
+    def _collect_decode(self, r: Req) -> None:
+        """Add r's next decode to the batched pass. Its token's place is reserved now (r.tokens gets None, so the
+        policy sees the decode as done); the token itself is computed and emitted when the pass runs."""
+        if r in self._dset or len(self._dbatch) >= self.bdec_max:
+            self._flush_decodes()              # r's next input is a collected token / the pass is full
+        cost = self.est_cost("decode", r)
+        r.tokens.append(None)
+        self._step_commits[r] += 1
+        self._dbatch.append((r, len(r.tokens) - 1, self._why))
+        self._dset.add(r)
+        self.dpending_ms += cost
+        r.last_commit_ms = self.now()          # provisional (estimated end of the pass), for the policy's clocks
+        r.computed_decodes += 1
+        self.counters["decodes"] += 1
+
+    def _flush_decodes(self) -> None:
+        if not self._dbatch:
+            return
+        batch, self._dbatch = self._dbatch, []
+        self._dset = set()
+        self.dpending_ms = 0.0
+        toks = self.ex.decode_multi([(r.cache, r.next_input) for r, _, _ in batch])
+        if len(batch) > 1:
+            self.counters["bdecode_passes"] += 1
+            self.counters["bdecode_rows"] += len(batch)
+        for (r, i, why), tok_h in zip(batch, toks):
+            r.next_input = tok_h
+            tok = int(self.ex.to_host(tok_h))
+            r.tokens[i] = tok
+            self._emit(r.rid, tok)
+            r.last_commit_ms = self.ex.now()
+            if self.trace_on:
+                self.trace.append(dict(t_ms=round(self.ex.now(), 3), step=self.step_no, ev="commit", rid=r.rid,
+                                       n=i + 1, why=why, batch=len(batch)))
+        release = getattr(self.ex, "release", None)
+        late, self._late_release = self._late_release, []
+        if release is not None:
+            for r in late:
+                release(r.cache)
 
     # ------------------------------------------------------------------ multi-chunk prefill
     def _collect(self, r: Req, n: int, final: bool) -> None:

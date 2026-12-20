@@ -194,6 +194,48 @@ if gx.graph_status.get("multi"):
 else:
     print("multi-chunk prefill not in use:", gx.graph_status.get("multi_note"))
 
+
+def ab_bdecode():
+    """Round 13: B streams' decodes one after another on the graph path vs one batched pass, alternately."""
+    vocab = model.config.vocab_size
+    caches, toks = [], []
+    for j in range(8):
+        c = gx.new_cache()
+        ids = torch.randint(1, vocab, (300,)).tolist()
+        tok = None
+        for s in range(0, 300, 128):
+            c, tok = gx.prefill(c, ids[s:s + 128], final=s + 128 >= 300)
+        caches.append(c)
+        toks.append(tok)
+
+    def timed(fn):
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        fn()
+        torch.cuda.synchronize()
+        return (time.perf_counter() - t0) * 1000
+
+    res = {}
+    for B in (2, 4, 8):
+        if B > gx.bdecode_max:
+            continue
+        r = {"single": [], "batched": []}
+        for _ in range(5):
+            r["single"].append(timed(lambda: [gx.decode(caches[b], toks[b]) for b in range(B)]))
+            r["batched"].append(timed(lambda: gx.decode_multi([(caches[b], toks[b]) for b in range(B)])))
+        res[B] = {k: round(statistics.median(v), 1) for k, v in r.items()}
+    for c in caches:
+        gx.release(c)
+    print("batched decode: " + ";  ".join(f"{B} streams: one by one {v['single']} ms, one pass {v['batched']} ms "
+                                         f"({v['single'] / v['batched']:.2f}x)" for B, v in res.items()))
+    print("batched decode build:", {k: v for k, v in gx.graph_status.items() if k.startswith("bdecode")})
+
+
+if gx.graph_status.get("bdecode"):
+    ab_bdecode()
+else:
+    print("batched decode not in use:", gx.graph_status.get("bdecode_note"))
+
 from bench.prepare_inputs import ensure  # noqa: E402
 
 data = json.loads(ensure("public-inputs.json").read_text())     # tokenises the public traces if missing

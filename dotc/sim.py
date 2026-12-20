@@ -26,6 +26,9 @@ class CostModel:
     multi_base: float = 0.0         # multi-chunk prefill (round 12): a pass of P full chunks costs
     multi_per_chunk: float = 0.0    #   multi_base + P * multi_per_chunk; 0 = no multi pass in the simulation
     multi_finals: bool = False      # hold last chunks in the pass too (engine.multi_finals)
+    bdecode_base: float = 0.0       # batched decode (round 13): one pass of B >= 2 streams costs
+    bdecode_per: float = 0.0        #   bdecode_base + B * bdecode_per + decode_per_ctx * (sum of contexts)
+    bdecode_max: int = 8            #   0 = no batched decode in the simulation
 
     def decode(self, ctx: int) -> float:
         return self.decode_base + self.decode_per_ctx * ctx
@@ -73,6 +76,8 @@ class SimExecutor:
         self.multi_ok = cost.multi_per_chunk > 0
         self.multi_max = 8
         self.multi_finals = bool(cost.multi_finals)
+        self.bdecode_ok = cost.bdecode_per > 0
+        self.bdecode_max = int(cost.bdecode_max)
 
     def now(self) -> float:
         return self.clock.now()
@@ -89,6 +94,23 @@ class SimExecutor:
         if P == 1:
             return self.est_chunk_ms(128, 0, final=False)
         return self.cost.multi_base + self.cost.multi_per_chunk * P
+
+    def est_bdecode_ms(self, ctxs) -> float:
+        if not ctxs:
+            return 0.0
+        if len(ctxs) == 1:
+            return self.cost.decode(ctxs[0])
+        return self.cost.bdecode_base + self.cost.bdecode_per * len(ctxs) + self.cost.decode_per_ctx * sum(ctxs)
+
+    def decode_multi(self, items):
+        if len(items) == 1:
+            return [self.decode(*items[0])[1]]
+        out = []
+        for cache, tok in items:
+            cache.toks = cache.toks + (tok,)
+            out.append(fake_token(cache.toks))
+        self.clock.advance(self.est_bdecode_ms([len(c.toks) for c, _ in items]))
+        return out
 
     def new_cache(self):
         return _SimCache()

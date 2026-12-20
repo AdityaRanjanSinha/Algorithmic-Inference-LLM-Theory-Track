@@ -69,7 +69,7 @@ class TwoClockPolicy:
     def __init__(self, chunk_allowance: float = 1.0, min_chunks: int = 1, slot_freeing: bool = True,
                  seniority: bool = True, junior_factor: float = 3.0, junior_alone_factor: float = 1.5,
                  max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, tie_ms: float = 50.0,
-                 tier_ms: float = 50.0, own_decode: bool = True, name: str = "twoclock"):
+                 tier_ms: float = 50.0, own_decode: bool = True, ride_along: bool = True, name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks
         self.slot_freeing = slot_freeing
@@ -81,6 +81,7 @@ class TwoClockPolicy:
         self.tie_ms = tie_ms
         self.tier_ms = tier_ms
         self.own_decode = own_decode
+        self.ride_along = ride_along
         self.name = name
         self.last = {}               # last step's decision inputs, for the trace / live check
 
@@ -132,7 +133,7 @@ class TwoClockPolicy:
         yield from self._free_work(eng)
 
         protected, _ = self._split(eng)
-        round_ms = sum(eng.est_cost("decode", r) for r in protected)
+        round_ms = eng.est_round_ms(protected)
         probe = self._oldest_paid_prefill(eng)
         chunk_ms = eng.est_cost("prefill", probe) if probe else eng.ex.est_chunk_ms(128, 0)
         G = max(self.gap_floor_ms, round_ms + self.chunk_allowance * chunk_ms)
@@ -160,7 +161,7 @@ class TwoClockPolicy:
             if not js:
                 return []
             factor = self.junior_factor if protected else self.junior_alone_factor
-            wait = factor * (sum(eng.est_cost("decode", r) for r in js) + round_ms + chunk_ms)
+            wait = factor * (eng.est_round_ms(js) + round_ms + chunk_ms)
             now = eng.now()
             return [r for r in sorted(js, key=lambda r: r.last_commit_ms)
                     if eng.can_commit(r) and now - r.last_commit_ms + upcoming_ms >= wait]
@@ -174,6 +175,12 @@ class TwoClockPolicy:
         for r in overdue(0.0):
             yield "decode", r, "starvation guard: junior overdue"
             guarded += 1
+        # 2b. ride-along (batched decoding only): once this step runs a decode pass, every other decoding stream
+        #     joins it, because one more row costs a few ms where a separate decode costs a whole pass
+        if self.ride_along and getattr(eng, "bdec", False) and getattr(eng, "_dbatch", None):
+            for r in sorted(juniors(), key=lambda r: r.last_commit_ms):
+                if r.decoding and eng.can_commit(r) and r not in eng._dset and len(eng._dbatch) < eng.bdec_max:
+                    yield "decode", r, "ride-along: joins the batched decode pass"
         # 3. TTFT clock (if the guard already spent time this step, the first chunk must fit the budget too)
         chunks = 0 if not guarded else self.min_chunks
         while True:

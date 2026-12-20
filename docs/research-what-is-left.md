@@ -325,3 +325,39 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   19.56, Pressure 19.75 -> 19.88; no guard or exactness failure.
 - CPU: 28 tests (new `tests/test_multi.py`, including a negative control where one chunk's mask is wrong), stress
   sweep 2415/2415 exact.
+
+## Round 13 (20 Dec): several streams' decodes in one pass, built behind a switch
+
+- Why: a Pressure round decodes 4 steady streams one after another, and each decode reads all 3 GB of weights
+  (~13 ms of the ~17 ms). One pass that reads every weight once for all streams would make a 4-stream round
+  ~28 ms instead of ~68 ms, if every row keeps the bits of its own single-stream decode. Stacking rows into one
+  cuBLAS product does not (it switches from the matrix-vector kernel to a matrix-matrix kernel).
+- `dotc/bdecode.py` (`DOTC_BDECODE`, on by default, decided at graph build): a decode pass for B streams in which
+  every linear layer goes through a pluggable row-exact multi-row product, RMSNorm runs per row (its mean's
+  summation split depends on the row count: PyTorch's reduction picks a 512-wide block for one row and 128-wide
+  blocks for four), rotary embedding and the other elementwise steps run over all rows, q/k/v are copied into the
+  single-stream layouts and attention runs per stream (float32 shadow when the single path uses it), then the
+  output head and argmax per row. Segments between attentions are captured as CUDA graphs, one set per B.
+- Candidates for the multi-row product, tried in order at build: an exact multi-row GEMV kernel (`dotc/gemv.py`,
+  to be written from the cuBLAS summation order that `tools/probe_gemv_order.py` recovers on the T4), then one
+  strided-batched cuBLAS call with the weight broadcast (`bcast_linear`, what `tools/probe_bcast_batch.py` tests).
+  A candidate is kept only if `check_bdecode` (B streams of different context lengths, several steps, every logit
+  and every cache value vs plain transformers decodes) passes for every B = 2..8, and a 4-stream pass is under
+  0.9 x 4 single decodes. On CPU the reference product (B one-row calls, exact by construction) is used, so the
+  tests check everything around the product.
+- Engine: decodes of different streams are collected (each gets its token's place reserved) and run as one pass
+  before any prompt chunk, before a second decode of the same stream, before anything reads a collected token,
+  and at the end of the step. A request whose last decode is collected is released only after the pass.
+- Policy: `est_round_ms` prices a round as one pass; "ride-along": once a step runs a decode pass, every other
+  decoding stream joins it (one more row costs a few ms where a separate decode costs a whole pass). Without it,
+  24 one-token prompts (B7) got worse: one overdue junior per step, decoded alone, starved the queue.
+- Simulator (T4 costs; pass assumed 13.5 + 3.5 ms per stream, to be replaced by the T4 build timing): strict mean
+  19.03 -> 19.43 on top of round 12 (P4 1.07x -> 1.59x, P5 -> 2.85x, B7 -> 4.3x, P2 -> 2.13x); random seeds
+  0-59 Burst 19.76 -> 19.81, Pressure 19.88 -> 19.95; held-out 100-139 Pressure 19.88 -> 19.92; no guard failure.
+  With a slower pass (15 + 5 ms) still +0.2 on the strict mean. P11 (start-up gap: 3 one-chunk prefills before the
+  first round) and P4 (floor = one pass + one 128-token chunk ~ 60 ms vs 113 ms baseline) remain below 2x.
+- CPU: 36 tests (new `tests/test_bdecode.py`: fp32/fp16, with and without the shadow, B = 2, 3, 8; a negative
+  control where one [B, K] product must fail the check; engine runs vs the oracle; late release), stress sweep
+  2415/2415 exact with batched decoding on.
+- Waiting on the T4: whether the broadcast call is exact and faster (probe_bcast_batch, and the build itself
+  reports `bdecode_note`), and the GEMV summation order for the kernel.

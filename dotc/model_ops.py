@@ -22,6 +22,7 @@ import os
 import torch
 from transformers import DynamicCache
 
+from . import bdecode as _bdecode
 from . import fused as _fused
 from . import multi as _multi
 from . import shadow as _shadow
@@ -30,7 +31,8 @@ from .graphs import SegmentedForward, check_partial, check_shadow, self_check
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
 # in the same worker (warmup -> timed replays). They only steer the scheduler's budget, never the tokens.
-_PRIOR = {"decode": 25.0, "chunk": 45.0, "chunk_nf": 40.0, "multi_base": 8.0, "multi_per_chunk": 22.0}
+_PRIOR = {"decode": 25.0, "chunk": 45.0, "chunk_nf": 40.0, "multi_base": 8.0, "multi_per_chunk": 22.0,
+          "bdecode_base": 14.0, "bdecode_per": 4.0}
 
 
 # Piecewise-graph forwards are built once per model and device (capturing takes a few seconds, done during the
@@ -92,9 +94,23 @@ def get_graphs(model, device, capture):
                 # exact but not faster than six single chunks on this machine: keep the single path
                 status["multi"] = False
                 status["multi_note"] = f"exact but no faster (6 chunks: {cal['multi_6']} ms vs 6 x {cal['chunk_nf']})"
+        bdecs = {}
+        status["bdecode"], status["bdecode_note"] = False, "off"
+        if status.get("decode") and _bdecode.enabled():
+            # Several streams' decodes in one pass (dotc/bdecode.py), only if each row keeps its single-stream
+            # bits on this machine and, on the GPU, the pass is faster than one decode after another.
+            pool = torch.cuda.graph_pool_handle() if capture else None
+            tf = (lambda bds: time_bdecode(model, device, seg1, bds)) if capture else None
+            bdecs, bst = _bdecode.build_bdecode(model, device, seg1, capture, pool=pool, time_fn=tf)
+            status.update(bst)
+            if bdecs and capture:
+                ms = bst["bdecode_ms"]
+                lo, hi = min(ms), max(ms)
+                per = max(0.5, (ms[hi] - ms[lo]) / max(1, hi - lo))
+                _PRIOR["bdecode_per"], _PRIOR["bdecode_base"] = per, max(0.0, ms[lo] - lo * per)
         _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
                             seg128=seg128 if status.get("chunk") else None,
-                            partial=partial, multi=mf if status["multi"] else None,
+                            partial=partial, multi=mf if status["multi"] else None, bdecode=bdecs,
                             status=dict(status, captured=bool(capture)))
     return _GRAPHS[key]
 
@@ -147,6 +163,44 @@ def calibrate(model, device, seg1, seg128, mf=None, reps=3):
         out["multi_2"], out["multi_6"] = t[2], t[6]
     _PRIOR.update({k: v for k, v in out.items() if k in _PRIOR})
     return {k: round(v, 2) for k, v in out.items()}
+
+
+@torch.inference_mode()
+def time_bdecode(model, device, seg1, bds, sizes=(2, 4, 6, 8), reps=3):
+    """Build-time timing of batched decode passes (scratch caches of random tokens, released afterwards):
+    ({B: ms of one B-stream pass}, ms of one single-stream decode), contexts of ~200 tokens."""
+    import statistics
+    import time as _t
+    vocab = model.config.vocab_size
+    g = torch.Generator().manual_seed(11)
+
+    def timed(fn):
+        torch.cuda.synchronize()
+        t0 = _t.perf_counter()
+        fn()
+        torch.cuda.synchronize()
+        return (_t.perf_counter() - t0) * 1000.0
+    nmax = max(b for b in sizes if b in bds) if any(b in bds for b in sizes) else max(bds)
+    caches, toks = [], []
+    for _ in range(nmax):
+        c = DynamicCache(config=model.config)
+        ids = torch.randint(1, vocab, (1, 200), generator=g).to(device)
+        out = model(input_ids=ids, past_key_values=c, use_cache=True)
+        caches.append(out.past_key_values)
+        toks.append(out.logits[:, -1:, :].argmax(-1))
+    try:
+        single = statistics.median(timed(lambda: seg1.run(caches[0], toks[0], caches[0].get_seq_length()))
+                                   for _ in range(3 * reps))
+        t = {}
+        for B in sizes:
+            if B not in bds:
+                continue
+            bds[B].run(caches[:B], toks[:B])
+            t[B] = statistics.median(timed(lambda B=B: bds[B].run(caches[:B], toks[:B])) for _ in range(reps))
+        return t, single
+    finally:
+        for c in caches:
+            _shadow.release(c)
 
 
 PARTIAL_MEM_BUDGET_MIB = 4800      # stop capturing beyond this much extra GPU memory (T4, 18 Dec: 127 lengths = 4869 MiB)
@@ -241,6 +295,9 @@ class RealExecutor:
             self.partial = gr.get("partial", {})
             self.mf = gr.get("multi")
             self.graph_status = dict(gr["status"], enabled=True)
+        self.bdecs = gr.get("bdecode", {}) if graphs else {}
+        self.bdecode_ok = bool(self.bdecs) and self.seg1 is not None
+        self.bdecode_max = max(self.bdecs) if self.bdecode_ok else 1
         self.multi_ok = self.mf is not None and self.seg128 is not None
         self.multi_max = _multi.max_chunks()
         self.multi_finals = os.environ.get("DOTC_MULTI_FINALS", "1") != "0"
@@ -260,6 +317,8 @@ class RealExecutor:
         self.skip_head = os.environ.get("DOTC_SKIP_HEAD", "1") != "0"
         self._multi_base = _PRIOR["multi_base"]
         self._multi_per = _PRIOR["multi_per_chunk"]
+        self._bdec_base = _PRIOR["bdecode_base"]
+        self._bdec_per = _PRIOR["bdecode_per"]
         self.alpha = 0.2
         self.timing_log = []    # (kind, tokens, ctx, ms) for calibration and the report
 
@@ -283,6 +342,14 @@ class RealExecutor:
         if P == 1:
             return self._chunk_nf_ema if (self.seg128 is not None and self.skip_head) else self._chunk_ema
         return self._multi_base + self._multi_per * P
+
+    def est_bdecode_ms(self, ctxs) -> float:
+        """Estimated time of one batched decode pass over these streams (one stream: a single decode)."""
+        if not ctxs:
+            return 0.0
+        if len(ctxs) == 1:
+            return self.est_decode_ms(ctxs[0])
+        return self._bdec_base + self._bdec_per * len(ctxs)
 
     def _sync(self):
         if self.cuda:
@@ -326,6 +393,9 @@ class RealExecutor:
         elif kind == "multi":
             self._multi_per += self.alpha * ((ms - self._multi_base) / n - self._multi_per)
             _PRIOR["multi_per_chunk"] = self._multi_per
+        elif kind == "bdecode":
+            self._bdec_per += self.alpha * ((ms - self._bdec_base) / n - self._bdec_per)
+            _PRIOR["bdecode_per"] = self._bdec_per
         elif n == 128:
             self._chunk_ema += self.alpha * (ms - self._chunk_ema)
             _PRIOR["chunk"] = self._chunk_ema
@@ -434,6 +504,19 @@ class RealExecutor:
             out_cache = out.past_key_values
         self._finish("decode", 1, _ctx(out_cache), t, ev0)
         return out_cache, nxt
+
+    @torch.inference_mode()
+    def decode_multi(self, items):
+        """items: [(cache, last token)] of distinct requests. One item: the single path. Several: one batched pass
+        (dotc/bdecode.py) in which every row keeps the bits of its own single-stream decode."""
+        if len(items) == 1:
+            return [self.decode(*items[0])[1]]
+        t = self.now()
+        ev0 = self._start()
+        tok = self.bdecs[len(items)].run([c for c, _ in items], [x for _, x in items])
+        toks = [tok[b:b + 1].clone() for b in range(len(items))]     # the pass's buffer is reused next call
+        self._finish("bdecode", len(items), -1, t, ev0)
+        return toks
 
     def release(self, cache):
         """A request finished: free its decode-attention shadow (the KV cache itself stays for prefix reuse)."""
