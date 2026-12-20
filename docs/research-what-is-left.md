@@ -269,4 +269,9 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   last rows only (the head is bandwidth-bound at ~2 ms whatever the row count, so nothing to win); a cheaper mask
   call (18 us); merging the RMSNorm mean or the softmax (reductions: PyTorch's summation order cannot be
   guaranteed in a hand-written kernel).
+- **T4 verdict (20 Dec): kept.** `shadow_note: ok`, all exact (graph check, 18 practice runs, 20 random traces).
+  Decode ON vs OFF: 17.05 / 17.95 ms at ~128 tokens, 17.71 / 19.68 at ~512, 18.61 / 22.40 at ~1024 (the predicted
+  ~3.7 us per token). Rehearsal 39.50/40 raw; against the averaged baselines of three runs: 39.66 (round 9:
+  39.55). What is left: one 59-token request (24.2 ms vs ~21 needed) and the Pressure start-up gap (3 chunks +
+  1 decode) on single-newcomer traces. Both are made of forwards that must stay identical to the oracle's.
 

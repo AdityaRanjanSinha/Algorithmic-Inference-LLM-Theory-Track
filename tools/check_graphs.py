@@ -78,6 +78,7 @@ def ab_fused():
         torch.cuda.synchronize()
         return (time.perf_counter() - t0) * 1000
 
+    shadow_was, on[0].shadow = on[0].shadow, False      # compare the merged kernels alone (round 10 has its own A/B)
     res = {"on": {"decode": [], "chunk": [], "chunk_nf": []}, "off": {"decode": [], "chunk": [], "chunk_nf": []}}
     caches = {"on": fresh(on[1]), "off": fresh(off[1])}
     for rnd in range(6):
@@ -90,6 +91,7 @@ def ab_fused():
                 cc = DynamicCache(ddp_cache_data=[(l.keys[..., :base, :], l.values[..., :base, :]) for l in c.layers])
                 res[name]["chunk" if final else "chunk_nf"].append(
                     timed(lambda: s128.run(cc, ids, base, logits=final)))
+    on[0].shadow = shadow_was
     med = {k: {kk: round(statistics.median(v), 2) for kk, v in d.items()} for k, d in res.items()}
     print(f"merged kernels ON : decode {med['on']['decode']:6.2f} ms   chunk {med['on']['chunk']:6.2f} ms   "
           f"inner chunk {med['on']['chunk_nf']:6.2f} ms")

@@ -1,0 +1,15 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<05:11,  1.08it/s]Loading weights:  26%|██▌       | 87/338 [00:01<00:02, 110.55it/s]Loading weights:  37%|███▋      | 124/338 [00:01<00:01, 120.61it/s]Loading weights:  45%|████▍     | 151/338 [00:01<00:01, 122.05it/s]Loading weights:  51%|█████     | 172/338 [00:01<00:01, 126.32it/s]Loading weights:  57%|█████▋    | 191/338 [00:01<00:01, 132.93it/s]Loading weights:  62%|██████▏   | 209/338 [00:01<00:01, 124.53it/s]Loading weights:  68%|██████▊   | 231/338 [00:02<00:00, 138.07it/s]Loading weights:  73%|███████▎  | 248/338 [00:02<00:00, 132.24it/s]Loading weights:  79%|███████▉  | 267/338 [00:02<00:00, 131.25it/s]Loading weights:  83%|████████▎ | 282/338 [00:02<00:00, 115.39it/s]Loading weights:  90%|████████▉ | 303/338 [00:02<00:00, 128.68it/s]Loading weights:  94%|█████████▍| 317/338 [00:02<00:00, 121.21it/s]Loading weights:  98%|█████████▊| 330/338 [00:02<00:00, 123.17it/s]Loading weights: 100%|██████████| 338/338 [00:02<00:00, 115.39it/s]
+graph build + self-check: 46.1 s -> {'decode': True, 'chunk': True, 'fused': True, 'fused_note': 'ok', 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 4869, 'partial_budget_mib': 4800, 'partial_build_s': 39.0, 'calibration_ms': {'decode': 20.56, 'chunk': 28.9, 'chunk_nf': 23.89}, 'captured': True, 'enabled': True}
+plain transformers   decode  36.62 ms   128-token chunk  35.51 ms
+piecewise graphs     decode  17.52 ms   128-token chunk  28.15 ms   chunk inside a prompt (output head skipped)  27.27 ms
+merged kernels ON : decode  19.65 ms   chunk  27.18 ms   inner chunk  25.07 ms
+merged kernels OFF: decode  21.09 ms   chunk  29.62 ms   inner chunk  27.77 ms   (same graphs, alternating, context ~520-580)
+wrote public-inputs.json
+b0: exact
+b1: exact
+b2: exact
+b3: exact
+b4: exact
+b5: exact
+ALL EXACT
