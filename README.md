@@ -37,6 +37,7 @@ Two smaller exact savings (round 8): chunks inside a prompt skip the output head
 | `dotc/graphs.py` | Piecewise CUDA graphs: everything except attention is replayed from captured graphs; attention runs normally on the exact-length cache |
 | `dotc/fused.py` | Round 9: merged elementwise Triton kernels that repeat PyTorch's float steps exactly, with their start-up check (`DOTC_FUSED=0` turns them off) |
 | `dotc/shadow.py` | Round 10: decode attention on a per-request float32 copy of the cache that grows by one token per step (`DOTC_SHADOW=0` turns it off) |
+| `tools/probe_bcast_batch.py` | Round 11 probe: do one-row products batched with a broadcast weight (`bmm`, batch stride 0) keep each row's bits, and are they faster? |
 | `dotc/oracle.py` | Independent reference: each request alone, 128-token chunks, greedy |
 | `dotc/sim.py`, `bench/simulate.py` | Cost-model simulator that runs the same engine and policy code on a virtual clock |
 | `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |
@@ -55,6 +56,10 @@ Two smaller exact savings (round 8): chunks inside a prompt skip the output head
 | `docs/research-what-is-left.md` | Where the remaining points are, which published ideas fit an exact engine and which do not |
 | `docs/EXPLAINED.md` | Everything explained from first principles (start here) |
 | `docs/` | Walkthrough, report notes, Colab steps |
+
+## Colab autopilot (research loop)
+
+`colab_autopilot.ipynb` + `tools/colab_runner.py`: the Colab T4 runs experiment scripts pushed to the branch `colab-jobs` (`jobs/<id>.sh`) and pushes each job's log, `status.json` and output files to the branch `colab-results` (`<id>/`). Used for the round 11+ experiments; it never touches `main`. A fine-grained GitHub token limited to this repository (Contents: read and write) is stored as the Colab secret `GH_TOKEN`; jobs do not see it.
 
 ## Tests (CPU, no GPU needed)
 
