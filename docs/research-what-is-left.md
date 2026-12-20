@@ -234,4 +234,14 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   random and extreme inputs, then the whole-forward self-check against transformers; any difference and the
   engine keeps the unmerged graphs (`fused_note` says why). `DOTC_FUSED=0` turns it off. CPU tests: bit-identical
   under Triton's interpreter (`tests/test_fused.py`). Simulator: decode -2 ms and chunk -2 ms is worth about
-  +0.4 of 40. **Needs a T4 run** (step 5b prints merged ON vs OFF times; then steps 6 and 11).
+  +0.4 of 40.
+- **T4 verdict on the merged kernels (20 Dec): kept.** `fused_note: ok`, public traces ALL EXACT, all 20 random
+  traces and all 18 practice runs exact. ON vs OFF on the same graphs: decode 19.65 vs 21.09 ms, chunk 27.18 vs
+  29.62 ms, inner chunk 25.07 vs 27.77 ms. Random rehearsal 38.67 -> 39.62/40 (about 39.5 with the round-8
+  baselines, so ~0.85 is real against the simulator's +0.4-1.1); public Burst 3.55x, Pressure 3.41x.
+- **What is left after round 9 (0.38 of 40 on the rehearsal):** Pressure 101 / 107 (one newcomer chunk + 4
+  decodes ~103-108 ms vs ~100 ms needed; the chunk cannot be split without leaving the oracle's chunk boundaries)
+  and Burst 104 (a single 59-token request: 23.9 ms vs 21.75 ms needed; one forward plus launch overhead). The
+  remaining unmerged pieces (the RMSNorm mean, softmax in attention) are reductions, whose summation order is
+  PyTorch's own and is not guaranteed to be reproducible in a hand-written kernel, so merging them would put
+  exactness at risk for well under 1 ms.
