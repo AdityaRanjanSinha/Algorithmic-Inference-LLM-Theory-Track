@@ -85,7 +85,8 @@ class TwoClockPolicy:
         self.last = {}               # last step's decision inputs, for the trace / live check
 
     def _oldest_paid_prefill(self, eng):
-        pref = [r for r in eng.active if r.prefilling and eng.can_commit(r) and not eng.is_free("prefill", r)]
+        pref = [r for r in eng.active if r.prefilling and r.pos < len(r.prompt) and eng.can_commit(r)
+                and not eng.is_free("prefill", r)]          # (pos == len: last chunk collected for a multi pass)
         if not pref:
             return None
         if self.tie_ms >= 0:

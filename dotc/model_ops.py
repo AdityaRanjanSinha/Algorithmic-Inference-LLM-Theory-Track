@@ -243,6 +243,7 @@ class RealExecutor:
             self.graph_status = dict(gr["status"], enabled=True)
         self.multi_ok = self.mf is not None and self.seg128 is not None
         self.multi_max = _multi.max_chunks()
+        self.multi_finals = os.environ.get("DOTC_MULTI_FINALS", "1") != "0"
         if pipeline is None:
             pipeline = self.cuda and os.environ.get("DOTC_PIPELINE", "0") == "1"
         self.pipeline = bool(pipeline)

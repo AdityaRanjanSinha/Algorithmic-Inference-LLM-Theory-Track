@@ -62,3 +62,23 @@ def test_multi_switch_off(monkeypatch):
     monkeypatch.setenv("DOTC_MULTI", "0")
     ex = RealExecutor(model, "cpu", graphs=True)
     assert not ex.multi_ok and ex.graph_status.get("multi") is False
+
+
+def test_last_chunks_held_in_one_pass():
+    """Four 256-token prompts at time zero (a Pressure-like start): with last chunks held, their first tokens
+    come from multi passes, never one prompt's last chunk alone, and every output stays exact."""
+    model = tiny_qwen(torch.float32)
+    vocab = model.config.vocab_size
+    rng = random.Random(9)
+    fx = [dict(request_id=f"s{i}", arrival_ms=0, prompt_ids=[rng.randrange(1, vocab) for _ in range(256)],
+               output_tokens=6, steady=True) for i in range(4)]
+    fx.append(dict(request_id="d0", arrival_ms=0, prompt_ids=[rng.randrange(1, vocab) for _ in range(384)],
+                   output_tokens=3, steady=False))
+    ex = RealExecutor(model, "cpu", graphs=True)
+    assert ex.multi_finals
+    eng = Engine(ex, TwoClockPolicy(), reuse=True)
+    eng.trace_on = True
+    got = replay(fx, eng, WallClock())
+    assert got["token_ids"] == oracle_for_fixture(model, "cpu", fx)
+    finals = [e for e in eng.trace if e["ev"] == "chunk" and e["rid"].startswith("s")]
+    assert all(e.get("multi", 1) > 1 for e in finals), finals

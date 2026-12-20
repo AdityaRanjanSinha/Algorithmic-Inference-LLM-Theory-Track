@@ -25,6 +25,7 @@ class CostModel:
     head_skip_per_tok: float = 0.0  # saved per token when a non-final chunk skips the output head (0 = never)
     multi_base: float = 0.0         # multi-chunk prefill (round 12): a pass of P full chunks costs
     multi_per_chunk: float = 0.0    #   multi_base + P * multi_per_chunk; 0 = no multi pass in the simulation
+    multi_finals: bool = False      # hold last chunks in the pass too (engine.multi_finals)
 
     def decode(self, ctx: int) -> float:
         return self.decode_base + self.decode_per_ctx * ctx
@@ -71,6 +72,7 @@ class SimExecutor:
         self.cost = cost
         self.multi_ok = cost.multi_per_chunk > 0
         self.multi_max = 8
+        self.multi_finals = bool(cost.multi_finals)
 
     def now(self) -> float:
         return self.clock.now()

@@ -56,6 +56,9 @@ class Engine:
         # checked multi-chunk forward (dotc/multi.py); the simulator can model one too.
         self.multi = bool(getattr(executor, "multi_ok", False))
         self.multi_max = int(getattr(executor, "multi_max", 8))
+        # hold a prompt's LAST chunk in the pass too (its first token then comes when the pass runs, together
+        # with the other chunks collected in this step), instead of running the pass at once
+        self.multi_finals = bool(getattr(executor, "multi_finals", False))
         self._batch: list = []                # [(req, ids, final, why)]
         self.pending_ms = 0.0                 # estimated GPU time of the collected chunks
 
@@ -195,6 +198,9 @@ class Engine:
         if not r.prefilling or not self.can_commit(r):
             return
         batched = any(b[0] is r for b in self._batch)
+        if r.pos >= len(r.prompt):             # whole prompt collected: its token comes with the pass
+            self._flush()
+            return
         if self.reuse and not batched:
             if self._batch and self._might_reuse(r):
                 self._flush()                  # reuse copies caches: never from or into unfinished work
@@ -255,7 +261,7 @@ class Engine:
         self._batch.append((r, r.prompt[r.pos:r.pos + n], final, self._why))
         self.pending_ms += cost
         r.pos += n
-        if final or len(self._batch) >= self.multi_max:
+        if (final and not self.multi_finals) or len(self._batch) >= self.multi_max:
             self._flush()
 
     def _flush(self) -> None:
