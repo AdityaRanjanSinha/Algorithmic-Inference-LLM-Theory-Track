@@ -1,0 +1,45 @@
+layer                                     shape  B=2: exact / stack / ms 1x2 -> batched  B=4: exact / stack / ms 1x4 -> batched  B=8: exact / stack / ms 1x8 -> batched
+model.layers.0.self_attn.q_proj    (1536, 1536)  EXACT / diff  / 0.136 -> 0.151  EXACT / diff  / 0.221 -> 0.203  EXACT / diff  / 0.356 -> 0.296
+model.layers.0.self_attn.k_proj     (256, 1536)  diff  / diff  / 0.162 -> 0.138  diff  / diff  / 0.233 -> 0.172  diff  / diff  / 0.403 -> 0.111
+model.layers.0.self_attn.v_proj     (256, 1536)  diff  / diff  / 0.096 -> 0.083  diff  / diff  / 0.225 -> 0.191  diff  / diff  / 0.325 -> 0.113
+model.layers.0.self_attn.o_proj    (1536, 1536)  EXACT / diff  / 0.116 -> 0.099  EXACT / diff  / 0.170 -> 0.145  EXACT / diff  / 0.447 -> 0.276
+model.layers.0.mlp.gate_proj       (8960, 1536)  EXACT / diff  / 0.352 -> 0.307  EXACT / diff  / 0.606 -> 0.598  EXACT / diff  / 1.278 -> 1.196
+model.layers.0.mlp.up_proj         (8960, 1536)  EXACT / diff  / 0.340 -> 0.330  EXACT / diff  / 0.582 -> 0.539  EXACT / diff  / 1.302 -> 1.258
+model.layers.0.mlp.down_proj       (1536, 8960)  EXACT / diff  / 0.296 -> 0.272  EXACT / diff  / 0.532 -> 0.495  EXACT / diff  / 1.210 -> 1.142
+model.layers.14.self_attn.q_proj   (1536, 1536)  EXACT / diff  / 0.111 -> 0.121  EXACT / diff  / 0.181 -> 0.176  EXACT / diff  / 0.244 -> 0.177
+model.layers.14.self_attn.k_proj    (256, 1536)  diff  / diff  / 0.064 -> 0.065  diff  / diff  / 0.113 -> 0.096  diff  / diff  / 0.202 -> 0.070
+model.layers.14.self_attn.v_proj    (256, 1536)  diff  / diff  / 0.072 -> 0.065  diff  / diff  / 0.099 -> 0.059  diff  / diff  / 0.178 -> 0.061
+model.layers.14.self_attn.o_proj   (1536, 1536)  EXACT / diff  / 0.072 -> 0.057  EXACT / diff  / 0.117 -> 0.080  EXACT / diff  / 0.212 -> 0.129
+model.layers.14.mlp.gate_proj      (8960, 1536)  EXACT / diff  / 0.266 -> 0.257  EXACT / diff  / 0.504 -> 0.483  EXACT / diff  / 1.271 -> 1.203
+model.layers.14.mlp.up_proj        (8960, 1536)  EXACT / diff  / 0.374 -> 0.356  EXACT / diff  / 0.650 -> 0.566  EXACT / diff  / 1.113 -> 1.059
+model.layers.14.mlp.down_proj      (1536, 8960)  EXACT / diff  / 0.297 -> 0.286  EXACT / diff  / 0.536 -> 0.490  EXACT / diff  / 1.194 -> 1.141
+model.layers.27.self_attn.q_proj   (1536, 1536)  EXACT / diff  / 0.121 -> 0.131  EXACT / diff  / 0.156 -> 0.154  EXACT / diff  / 0.233 -> 0.186
+model.layers.27.self_attn.k_proj    (256, 1536)  EXACT / diff  / 0.061 -> 0.062  diff  / diff  / 0.097 -> 0.061  diff  / diff  / 0.174 -> 0.062
+model.layers.27.self_attn.v_proj    (256, 1536)  diff  / diff  / 0.061 -> 0.059  diff  / diff  / 0.100 -> 0.059  diff  / diff  / 0.182 -> 0.064
+model.layers.27.self_attn.o_proj   (1536, 1536)  EXACT / diff  / 0.074 -> 0.057  EXACT / diff  / 0.117 -> 0.084  EXACT / diff  / 0.214 -> 0.135
+model.layers.27.mlp.gate_proj      (8960, 1536)  EXACT / diff  / 0.263 -> 0.256  EXACT / diff  / 0.502 -> 0.482  EXACT / diff  / 1.087 -> 1.164
+model.layers.27.mlp.up_proj        (8960, 1536)  EXACT / diff  / 0.378 -> 0.366  EXACT / diff  / 0.641 -> 0.607  EXACT / diff  / 1.381 -> 1.329
+model.layers.27.mlp.down_proj      (1536, 8960)  EXACT / diff  / 0.301 -> 0.286  EXACT / diff  / 0.546 -> 0.489  EXACT / diff  / 1.183 -> 1.190
+lm_head                          (151936, 1536)  diff  / diff  / 8.541 -> 6.824  diff  / diff  / 17.527 -> 14.161  diff  / diff  / 36.171 -> 28.248
+/usr/local/lib/python3.13/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:41:14 2377:2377 ActivityProfilerController.cpp:455] profiler_stop
+model.layers.0.mlp.gate_proj single -> ['void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::Opaq', 'void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsE']
+model.layers.0.mlp.gate_proj bcast -> ['void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsE']
+model.layers.0.self_attn.q_proj single -> ['void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::Opaq', 'void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx']
+model.layers.0.self_attn.q_proj bcast -> ['void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_', 'void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsE']
+lm_head single -> ['std::enable_if<true, void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, true, true, ', 'void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::Opaq']
+lm_head bcast -> ['void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsE']
+broadcast-batched exact for every shape: {2: False, 3: False, 4: False, 6: False, 8: False}
+wrote results/bcast_batch_probe.json

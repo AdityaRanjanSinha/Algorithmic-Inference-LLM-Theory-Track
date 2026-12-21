@@ -1,0 +1,152 @@
+{
+ "environment": {
+  "gpu": "Tesla T4",
+  "cuda_graphs": {
+   "decode": true,
+   "chunk": true,
+   "fused": true,
+   "fused_note": "ok",
+   "partial_lengths": 127,
+   "partial_failed": [],
+   "partial_mib": 4869,
+   "partial_budget_mib": 4800,
+   "partial_build_s": 38.7,
+   "shadow": true,
+   "shadow_note": "ok",
+   "shadow_budget_mib": 2786,
+   "multi": false,
+   "multi_note": "exact but no faster (6 chunks: 181.35 ms vs 6 x 28.73)",
+   "multi_slice": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "down_proj"
+   ],
+   "calibration_ms": {
+    "decode": 20.08,
+    "chunk": 36.79,
+    "chunk_nf": 28.73,
+    "multi_per_chunk": 26.96,
+    "multi_base": 19.59,
+    "multi_2": 73.51,
+    "multi_6": 181.35
+   },
+   "bdecode": false,
+   "bdecode_note": "ValueError('bcast: B=2: logits of row 0 differ at step 0')",
+   "bdecode_build_s": 0.3,
+   "captured": true,
+   "enabled": true
+  },
+  "trials": 1
+ },
+ "traces": [
+  {
+   "name": "P1",
+   "family": "pressure",
+   "what": "4 steady x 768 + 20 delayed x 768 at offset 0 (maximum load)",
+   "shape": {
+    "n": 24,
+    "spread_ms": 0,
+    "mean_prompt": 768,
+    "mean_out": 64,
+    "repeated_prompts": 0,
+    "steady_prompt": 768,
+    "steady_out": [
+     64,
+     64,
+     64,
+     64
+    ],
+    "newcomers": 20
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 421.5,
+   "optimized_ms": 131.5,
+   "ratio": 3.21,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 8128,
+    "optimized": 11233
+   },
+   "sim_points": 20.0,
+   "sim_ratio": 2.55,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 49275.26531900003,
+      "makespan_ms": 65086.589829000106,
+      "max_ttft_ms": 51108.398082000116,
+      "p95_worst_gap_ms": 421.47652100015694,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 24063.719639000057,
+      "makespan_ms": 33905.654020999915,
+      "max_ttft_ms": 25465.57609399997,
+      "p95_worst_gap_ms": 131.49113299982673,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       131.5,
+       "s0",
+       0,
+       [
+        "chunk s1 (128 tokens)",
+        "chunk s2 (128 tokens)",
+        "chunk s3 (128 tokens)",
+        "decode s0 (gap clock: protected stream)"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "B6",
+   "family": "burst",
+   "what": "24 x 768 tokens at once, 64 outputs: 16 queued behind 8 slots",
+   "shape": {
+    "n": 24,
+    "spread_ms": 0,
+    "mean_prompt": 768,
+    "mean_out": 64,
+    "repeated_prompts": 0
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_ttft_ms",
+   "baseline_ms": 53915.8,
+   "optimized_ms": 25303.5,
+   "ratio": 2.13,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 8128,
+    "optimized": 11233
+   },
+   "sim_points": 19.98,
+   "sim_ratio": 2.0,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 53915.75760899991,
+      "makespan_ms": 69782.96229300008,
+      "max_ttft_ms": 55833.15851199995,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 25303.493786999978,
+      "makespan_ms": 33939.31421900015,
+      "max_ttft_ms": 26716.227372000052,
+      "exact_fraction": 1.0
+     }
+    ]
+   }
+  }
+ ]
+}

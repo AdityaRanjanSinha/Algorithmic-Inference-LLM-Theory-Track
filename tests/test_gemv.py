@@ -47,8 +47,24 @@ base = dict(L=16, V=4, layout="interleave", acc="uv", U=2, vcomb="seq", ucomb="h
 got = G.gemv(torch.from_numpy(x), torch.from_numpy(W), None, base, out_f32=True).numpy()
 for change in ({"lred": "adj"}, {"layout": "block"}, {"vcomb": "half"}, {"acc": "one"}, {"U": 4}):
     assert (got != evaluate_params({**base, **change}, x, W, f32=True)).any(), change
+# the shipped parameter sets against cuBLAS's own outputs saved on the T4 (tools/probe_gemv_order.py)
+import json, os
+npz = os.path.join(%r, "results", "gemv_order_probe.npz")
+if os.path.exists(npz) and G.PARAMS_FILE.exists():
+    d = np.load(npz)
+    for nm, v in json.loads(G.PARAMS_FILE.read_text()).items():
+        P = v["params"]
+        rows = 8
+        x, W, b, y, yb = (d[f"{nm}_{k}"] for k in ("x", "W", "b", "y", "yb"))
+        W = np.ascontiguousarray(W[:rows])
+        tx, tW = torch.from_numpy(x), torch.from_numpy(W)
+        assert (G.gemv(tx, tW, None, P).numpy() == y[:, :rows]).all(), nm
+        assert (G.gemv(tx, tW, None, P, out_f32=True).numpy() == evaluate_params(P, x, W, f32=True)).all(), nm
+        if np.any(b):
+            assert (G.gemv(tx, tW, torch.from_numpy(b[:rows]), P).numpy() == yb[:, :rows]).all(), nm + " bias"
+    print("T4-PARAMS-OK")
 print("GEMV-OK")
-''' % str(ROOT)
+''' % (str(ROOT), str(ROOT))
 
 
 def test_kernel_follows_each_order_and_tells_them_apart():
@@ -56,6 +72,8 @@ def test_kernel_follows_each_order_and_tells_them_apart():
     env = dict(os.environ, TRITON_INTERPRET="1", PYTHONWARNINGS="ignore")
     out = subprocess.run([sys.executable, "-c", SCRIPT], env=env, capture_output=True, text=True, timeout=900)
     assert "GEMV-OK" in out.stdout, out.stdout[-2000:] + out.stderr[-3000:]
+    if (ROOT / "results" / "gemv_order_probe.npz").exists() and (ROOT / "dotc" / "gemv_params.json").exists():
+        assert "T4-PARAMS-OK" in out.stdout
 
 
 def _fake_probe(name, K, P0, anchors=None, bias=True, rows=16, seed=0):

@@ -372,3 +372,28 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   control shows the float32 comparison does), and the fit recovers hidden orders from synthetic probe data.
   `tools/check_gemv.py` is the T4 check (every row vs F.linear for B = 1..8 on real weights, timing, whole batched
   decodes). If cuBLAS's order is outside the family, the fit says so and the family grows.
+
+## Rounds 11-13 on the T4 (21 Dec, `results/*` from Colab step 17)
+
+- Strict traces (16 quick + 2 heavy, 3 runs each): all exact. Burst mean 15.73/20 (simulator 16.05), Pressure
+  18.12/20 (simulator 17.87); P1 (24 x 768, maximum load) and B6 both 20/20, peak 11.2 GB, within the 90 s limit.
+  Weakest: lone long prompts (B2 1.27x, B4 1.34x, B11 1.13x), P4 0.95x (start-up gap: 3 final chunks + 1 decode).
+  The simulator tracks the T4 within about 0.3 points per family.
+- Round 12 (several chunks per pass) is exact on the T4 but slower, so the build turned it off by itself
+  (`multi_note`: 6 chunks in one pass 206 ms vs 6 x 26 ms). Why: the multi-chunk probe shows cuBLAS picks other
+  kernels when the row count changes for q/k/v/o/down (128 x 256 tiles at 768 rows, split-K at 128 rows for k/v),
+  so those must stay per chunk; only gate/up/lm_head keep their bits, and sharing those saves little. The idea is
+  dead on this stack. Side finding: the output head over the last 2-16 rows of a full chunk gives the same last row
+  as over all 128 rows.
+- Round 13, broadcast call: exact for q/o/gate/up/down (it runs the same gemv2T kernel), not for k/v/lm_head (they
+  use a different kernel alone), and barely faster (no weight sharing). Turned off by the build, as designed.
+- Round 13, cuBLAS's adding order (tools/probe_gemv_order.py), clean data (no fractional answers):
+  q/o/gate/up (gemv2T_kernel_val<...,128,16,4,4>): 16 lanes, lane l takes positions l, l+16, ...; its 96 products are
+  summed as 3 running sums of 32 (K tiles of 512) added in order; the 16 lane totals are added left to right.
+  k/v and down: 32 lanes (positions mod 32), one running sum each, lanes combined by halving (16, 8, 4, 2, 1).
+  lm_head: 8 lanes, one running sum each, halving. `tools/gemv_family.py` found these as exact tree matches (down
+  from every anchor answer) that also reproduce cuBLAS's saved fp16 outputs with and without bias; written to
+  `dotc/gemv_params.json`. The kernel (`dotc/gemv.py`, now with K-tile segments and a left-to-right lane fold)
+  reproduces cuBLAS's saved outputs on all six shapes under the CPU interpreter. Next: `tools/check_gemv.py` on the
+  T4 (Colab step 18): every row vs F.linear on real weights for B = 1..8, launch-setting search, and whether the
+  build switches batched decoding on.

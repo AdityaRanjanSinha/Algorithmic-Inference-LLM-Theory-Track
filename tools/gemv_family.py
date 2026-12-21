@@ -70,10 +70,16 @@ def lane_tree(pos, P):
     """One lane's running sums and how they are added up at the end.
     acc = "one":  a single running sum over (j, v) in loop order;
     acc = "v":    one running sum per vector slot v (over j), then combined with vcomb;
-    acc = "uv":   one per (j mod U, v), combined over v (vcomb) inside each u, then over u (ucomb)."""
+    acc = "uv":   one per (j mod U, v), combined over v (vcomb) inside each u, then over u (ucomb);
+    acc = "seg":  the J iterations cut into S contiguous segments (a K-tile loop), one running sum per segment
+                  over (j, v) in loop order, then the segment sums added in order."""
     mode = P["acc"]
     if mode == "one":
         return _fold([p for grp in pos for p in grp])
+    if mode == "seg":
+        S = P["S"]
+        js = len(pos) // S
+        return _fold([_fold([p for grp in pos[s * js:(s + 1) * js] for p in grp]) for s in range(S)])
     V = len(pos[0])
     if mode == "v":
         return _combine([_fold([grp[v] for grp in pos]) for v in range(V)], P["vcomb"])
@@ -114,7 +120,7 @@ def param_sets(K):
             continue
         J = K // (L * V)
         base = dict(L=L, V=V, layout=layout)
-        accs = [dict(acc="one")]
+        accs = [dict(acc="one")] + [dict(acc="seg", S=S) for S in range(2, 17) if J % S == 0]
         if V > 1:
             accs += [dict(acc="v", vcomb=c) for c in COMBINES if c == "seq" or V & (V - 1) == 0]
         for U in (2, 4, 8):
@@ -126,6 +132,8 @@ def param_sets(K):
                         accs.append(dict(acc="uv", U=U, vcomb=vc, ucomb=uc))
         reds = []
         for lr in ("half", "adj", "seq"):
+            if lr == "seq" and L > 32:
+                continue
             if L > 32:
                 for wc in COMBINES:
                     reds.append(dict(lred=lr, warp=32, wcomb=wc))
@@ -246,6 +254,13 @@ def fit_shape(d, nm, verbose=False):
     return ok
 
 
+def preferred(sets):
+    """Among parameter sets with the same tree, the simplest kernel: one running sum (or K-tile segments), most
+    lanes, no vector slots."""
+    rank = {"one": 0, "seg": 1, "v": 2, "uv": 3}
+    return sorted(sets, key=lambda P: (rank[P["acc"]], -P["L"], P["V"], P.get("U", 1)))
+
+
 def main():
     path = Path(sys.argv[1] if len(sys.argv) > 1 else "results/gemv_order_probe.npz")
     d = np.load(path)
@@ -253,7 +268,7 @@ def main():
     found = {}
     for nm in names:
         K = d[f"{nm}_lca"].shape[1]
-        ok = fit_shape(d, nm)
+        ok = preferred(fit_shape(d, nm))
         print(f"{nm} (K={K}, bias={bool(np.any(d[f'{nm}_b']))}): {len(ok)} parameter sets match the recovered order and "
               f"reproduce cuBLAS's outputs" + (f": {ok[0]}" if ok else ""))
         if ok:

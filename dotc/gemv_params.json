@@ -1,0 +1,71 @@
+{
+ "down_proj": {
+  "K": 8960,
+  "params": {
+   "L": 32,
+   "V": 1,
+   "layout": "interleave",
+   "acc": "one",
+   "lred": "half"
+  },
+  "alternatives": 16
+ },
+ "gate_proj": {
+  "K": 1536,
+  "params": {
+   "L": 16,
+   "V": 1,
+   "layout": "interleave",
+   "acc": "seg",
+   "S": 3,
+   "lred": "seq"
+  },
+  "alternatives": 1
+ },
+ "k_proj": {
+  "K": 1536,
+  "params": {
+   "L": 32,
+   "V": 1,
+   "layout": "interleave",
+   "acc": "one",
+   "lred": "half"
+  },
+  "alternatives": 16
+ },
+ "lm_head": {
+  "K": 1536,
+  "params": {
+   "L": 8,
+   "V": 1,
+   "layout": "interleave",
+   "acc": "one",
+   "lred": "half"
+  },
+  "alternatives": 43
+ },
+ "o_proj": {
+  "K": 1536,
+  "params": {
+   "L": 16,
+   "V": 1,
+   "layout": "interleave",
+   "acc": "seg",
+   "S": 3,
+   "lred": "seq"
+  },
+  "alternatives": 1
+ },
+ "q_proj": {
+  "K": 1536,
+  "params": {
+   "L": 16,
+   "V": 1,
+   "layout": "interleave",
+   "acc": "seg",
+   "S": 3,
+   "lred": "seq"
+  },
+  "alternatives": 1
+ }
+}

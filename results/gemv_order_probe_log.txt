@@ -1,0 +1,33 @@
+/usr/local/lib/python3.13/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+USDT:2026-12-21 06:40:25 2231:2231 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:25 2231:2231 ActivityProfilerController.cpp:455] profiler_stop
+q_proj     N=  1536 K= 1536 kernels ['void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx<int, cublasGemvTensorStridedB']
+USDT:2026-12-21 06:40:33 2231:2231 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:33 2231:2231 ActivityProfilerController.cpp:455] profiler_stop
+   subtree size of (0, j), j = 0..63: [1, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 2, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 3, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 4, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536]
+   distinct sizes for anchor 0: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 64, 96, 192, 288, 384, 480, 576, 672]  (count non-integer: 0.00e+00)
+k_proj     N=   256 K= 1536 kernels ['std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true, false, 7, false, cu']
+USDT:2026-12-21 06:40:34 2231:2231 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:34 2231:2231 ActivityProfilerController.cpp:455] profiler_stop
+   subtree size of (0, j), j = 0..63: [1, 1536, 768, 1536, 384, 1536, 768, 1536, 192, 1536, 768, 1536, 384, 1536, 768, 1536, 96, 1536, 768, 1536, 384, 1536, 768, 1536, 192, 1536, 768, 1536, 384, 1536, 768, 1536, 2, 1536, 768, 1536, 384, 1536, 768, 1536, 192, 1536, 768, 1536, 384, 1536, 768, 1536, 96, 1536, 768, 1536, 384, 1536, 768, 1536, 192, 1536, 768, 1536, 384, 1536, 768, 1536]
+   distinct sizes for anchor 0: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]  (count non-integer: 0.00e+00)
+o_proj     N=  1536 K= 1536 kernels ['void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cublasGemvTensorStrided']
+USDT:2026-12-21 06:40:35 2231:2231 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:35 2231:2231 ActivityProfilerController.cpp:455] profiler_stop
+   subtree size of (0, j), j = 0..63: [1, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 2, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 3, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 4, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536]
+   distinct sizes for anchor 0: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 64, 96, 192, 288, 384, 480, 576, 672]  (count non-integer: 0.00e+00)
+gate_proj  N=  8960 K= 1536 kernels ['void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, false, cublasGemvParamsEx<int, cublasGemvTensorStrided']
+USDT:2026-12-21 06:40:51 2231:2231 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:51 2231:2231 ActivityProfilerController.cpp:455] profiler_stop
+   subtree size of (0, j), j = 0..63: [1, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 2, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 3, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 4, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536]
+   distinct sizes for anchor 0: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 64, 96, 192, 288, 384, 480, 576, 672]  (count non-integer: 0.00e+00)
+down_proj  N=  1536 K= 8960 kernels []
+USDT:2026-12-21 06:40:52 2231:2231 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:52 2231:2231 ActivityProfilerController.cpp:455] profiler_stop
+   subtree size of (0, j), j = 0..63: [1, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 1120, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 560, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 1120, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 2, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 1120, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 560, 8960, 4480, 8960, 2240, 8960, 4480, 8960, 1120, 8960, 4480, 8960, 2240, 8960, 4480, 8960]
+   distinct sizes for anchor 0: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]  (count non-integer: 0.00e+00)
+lm_head    N=151936 K= 1536 kernels []
+   subtree size of (0, j), j = 0..63: [1, 1536, 768, 1536, 384, 1536, 768, 1536, 2, 1536, 768, 1536, 384, 1536, 768, 1536, 3, 1536, 768, 1536, 384, 1536, 768, 1536, 4, 1536, 768, 1536, 384, 1536, 768, 1536, 5, 1536, 768, 1536, 384, 1536, 768, 1536, 6, 1536, 768, 1536, 384, 1536, 768, 1536, 7, 1536, 768, 1536, 384, 1536, 768, 1536, 8, 1536, 768, 1536, 384, 1536, 768, 1536]
+   distinct sizes for anchor 0: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]  (count non-integer: 0.00e+00)
+wrote results/gemv_order_probe.npz and results/gemv_order_probe.json

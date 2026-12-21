@@ -86,8 +86,31 @@ def main():
                 times[B] = dict(kernel=round(timed(lambda: gemv.gemv(x, mod.weight, mod.bias, P)), 4),
                                 singles=round(timed(lambda: [F.linear(x[b:b + 1].view(1, 1, -1), mod.weight, mod.bias)
                                                              for b in range(B)]), 4))
+        # launch settings: rows per program x warps, for 4 and 8 input rows (same order, only speed changes)
+        tune = {}
+        if nm.startswith("L0.") or nm == "lm_head":
+            for B in (4, 8):
+                x = rnd[1][:B].contiguous()
+                best = None
+                for bn in (4, 8, 16, 32, 64):
+                    for nw in (2, 4, 8):
+                        try:
+                            ms = timed(lambda: gemv.gemv(x, mod.weight, mod.bias, P, block_n=bn, num_warps=nw), reps=10)
+                        except Exception:
+                            continue
+                        if best is None or ms < best[0]:
+                            best = (ms, bn, nw)
+                if best is not None:
+                    tune[f"{N},{K},{B}"] = [best[1], best[2]]
+                    times[f"best{B}"] = dict(kernel=round(best[0], 4), block_n=best[1], warps=best[2])
+            res.setdefault("tune", {}).update(tune)
         res["shapes"][nm] = dict(N=N, K=K, mismatches_by_B=bad, ms=times)
         print(f"{nm:16s} N={N:6d} K={K:5d} mismatching outputs by B: {bad}  time {times}", flush=True)
+    if res.get("tune"):                     # use the fastest settings for the rest of this check
+        gemv._TUNE.update({tuple(int(v) for v in k.split(",")): tuple(c) for k, c in res["tune"].items()})
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).with_name("gemv_tune.json").write_text(json.dumps(res["tune"], indent=1))
+        gemv.TUNE_FILE.write_text(json.dumps(res["tune"], indent=1))      # used by later runs on this machine
     # whole batched decode
     from dotc.bdecode import BatchedDecode, check_bdecode
     from dotc.model_ops import RealExecutor
@@ -100,6 +123,22 @@ def main():
     res["whole"] = {str(k): v for k, v in whole.items()}
     res["build_status"] = {k: v for k, v in ex.graph_status.items() if k.startswith("bdecode")}
     print("executor build:", res["build_status"])
+    if ex.bdecode_ok:                       # one round of B streams: one after another vs one batched pass
+        caches, toks = [], []
+        for j in range(8):
+            c = ex.new_cache()
+            ids = torch.randint(1, model.config.vocab_size, (300,)).tolist()
+            for s0 in range(0, 300, 128):
+                c, tk = ex.prefill(c, ids[s0:s0 + 128], final=s0 + 128 >= 300)
+            caches.append(c)
+            toks.append(tk)
+        rounds = {}
+        for B in (2, 4, 8):
+            one = timed(lambda: [ex.decode(caches[b], toks[b]) for b in range(B)], reps=5)
+            batched = timed(lambda: ex.decode_multi([(caches[b], toks[b]) for b in range(B)]), reps=5)
+            rounds[B] = dict(one_by_one=round(one, 2), batched=round(batched, 2))
+            print(f"decode round of {B} streams: one by one {one:.1f} ms, one batched pass {batched:.1f} ms", flush=True)
+        res["rounds"] = rounds
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(res, indent=1, default=str))
     print("wrote", args.out)

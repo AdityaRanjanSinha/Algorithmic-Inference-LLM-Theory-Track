@@ -33,6 +33,7 @@ except Exception:                       # pragma: no cover
     HAVE_TRITON = False
 
 PARAMS_FILE = Path(__file__).with_name("gemv_params.json")
+TUNE_FILE = Path(__file__).with_name("gemv_tune.json")     # {"N,K,BP": [block_n, num_warps]} measured on the T4
 INTERPRET = os.environ.get("TRITON_INTERPRET", "0") == "1"
 _COMB = {"seq": 0, "half": 1, "adj": 2}
 # probe names (tools/probe_gemv_order.py) -> (N, K, bias) of Qwen2.5-1.5B; v_proj has k_proj's shape, up_proj
@@ -40,6 +41,7 @@ _COMB = {"seq": 0, "half": 1, "adj": 2}
 _SHAPES = {"q_proj": (1536, 1536, True), "k_proj": (256, 1536, True), "o_proj": (1536, 1536, False),
            "gate_proj": (8960, 1536, False), "down_proj": (1536, 8960, False), "lm_head": (151936, 1536, False)}
 _TABLE = {}
+_TUNE = {}
 
 
 def load_params(path=PARAMS_FILE):
@@ -55,6 +57,8 @@ def available() -> bool:
         return False
     if not _TABLE:
         _TABLE.update(load_params())
+        if TUNE_FILE.exists():
+            _TUNE.update({tuple(int(v) for v in k.split(",")): tuple(c) for k, c in json.loads(TUNE_FILE.read_text()).items()})
     return bool(_TABLE)
 
 
@@ -127,9 +131,20 @@ if HAVE_TRITON:
         return tl.reshape(y, [A, M])
 
     @triton.jit
+    def _fold3(y, L: tl.constexpr):
+        """[A, M, L] -> [A, M]: left fold over the last axis, ((y0 + y1) + y2) + ... Each slice is taken with a
+        masked sum (one value plus zeros: exact)."""
+        idx = tl.arange(0, L)
+        out = tl.sum(tl.where(idx[None, None, :] == 0, y, 0.0), axis=2)
+        for i in tl.static_range(1, L):
+            out = out + tl.sum(tl.where(idx[None, None, :] == i, y, 0.0), axis=2)
+        return out
+
+    @triton.jit
     def _gemv_kernel(x_ptr, w_ptr, b_ptr, y_ptr, N, K, B,
                      BP: tl.constexpr, BLOCK_N: tl.constexpr, L: tl.constexpr, V: tl.constexpr,
-                     U: tl.constexpr, J: tl.constexpr, BLOCKED: tl.constexpr, ACC: tl.constexpr,
+                     U: tl.constexpr, J: tl.constexpr, S: tl.constexpr, UNROLL: tl.constexpr,
+                     BLOCKED: tl.constexpr, ACC: tl.constexpr,
                      VCOMB: tl.constexpr, UCOMB: tl.constexpr, LRED: tl.constexpr, WL: tl.constexpr,
                      WCOMB: tl.constexpr, HAS_BIAS: tl.constexpr, OUT_F32: tl.constexpr):
         pid = tl.program_id(0)
@@ -141,17 +156,26 @@ if HAVE_TRITON:
         us = tl.arange(0, U)
         vs = tl.arange(0, V)
         if ACC == 0:
-            # one running sum per lane, visiting (j, v) in loop order
+            # one running sum per lane and segment (S = 1: one per lane), visiting (j, v) in loop order; the
+            # segment sums are added in order
+            JS: tl.constexpr = J // S
             lane = tl.zeros([BP, BLOCK_N, L], dtype=tl.float32)
-            for j in range(0, J):
-                for v in tl.static_range(V):
-                    if BLOCKED:
-                        k = lanes * (J * V) + j * V + v
-                    else:
-                        k = j * (L * V) + lanes * V + v
-                    w = tl.load(w_ptr + rows[:, None] * K + k[None, :], mask=rmask[:, None], other=0.0)
-                    xv = tl.load(x_ptr + bs[:, None] * K + k[None, :], mask=bmask[:, None], other=0.0)
-                    lane = lane + xv.to(tl.float32)[:, None, :] * w.to(tl.float32)[None, :, :]
+            for s in range(0, S):
+                seg = tl.zeros([BP, BLOCK_N, L], dtype=tl.float32)
+                for j0 in range(s * JS, (s + 1) * JS, UNROLL):
+                    for t in tl.static_range(UNROLL):          # loads of UNROLL iterations, added in order
+                        for v in tl.static_range(V):
+                            if BLOCKED:
+                                k = lanes * (J * V) + (j0 + t) * V + v
+                            else:
+                                k = (j0 + t) * (L * V) + lanes * V + v
+                            w = tl.load(w_ptr + rows[:, None] * K + k[None, :], mask=rmask[:, None], other=0.0)
+                            xv = tl.load(x_ptr + bs[:, None] * K + k[None, :], mask=bmask[:, None], other=0.0)
+                            seg = seg + xv.to(tl.float32)[:, None, :] * w.to(tl.float32)[None, :, :]
+                if S == 1:
+                    lane = seg
+                else:
+                    lane = lane + seg
         else:
             # one running sum per (j mod U, v); U = 1 for one sum per vector slot
             acc = tl.zeros([BP, BLOCK_N, L, U, V], dtype=tl.float32)
@@ -169,7 +193,9 @@ if HAVE_TRITON:
             per_u = _combine3(tl.reshape(acc, [BP, BLOCK_N * L * U, V]), BP, BLOCK_N * L * U, V, VCOMB)
             lane = tl.reshape(_combine3(tl.reshape(per_u, [BP, BLOCK_N * L, U]), BP, BLOCK_N * L, U, UCOMB),
                               [BP, BLOCK_N, L])
-        if WL == L:
+        if LRED == 0:
+            out = _fold3(lane, L)
+        elif WL == L:
             out = _tree3(lane, BP, BLOCK_N, L, LRED)
         else:
             G: tl.constexpr = L // WL
@@ -191,8 +217,12 @@ if HAVE_TRITON:
 def _launch_args(P, K):
     L, V = P["L"], P["V"]
     U = P.get("U", 1) if P["acc"] == "uv" else 1
-    acc = {"one": 0, "v": 1, "uv": 1}[P["acc"]]
-    return dict(L=L, V=V, U=U, J=K // (L * V), BLOCKED=P["layout"] == "block", ACC=acc,
+    acc = {"one": 0, "seg": 0, "v": 1, "uv": 1}[P["acc"]]
+    J = K // (L * V)
+    S = P.get("S", 1) if P["acc"] == "seg" else 1
+    unroll = next(u for u in (4, 2, 1) if (J // S) % u == 0)
+    return dict(L=L, V=V, U=U, J=J, S=S, UNROLL=unroll,
+                BLOCKED=P["layout"] == "block", ACC=acc,
                 VCOMB=_COMB[P.get("vcomb", "seq")], UCOMB=_COMB[P.get("ucomb", "seq")], LRED=_COMB[P["lred"]],
                 WL=min(L, P.get("warp", 32)), WCOMB=_COMB[P.get("wcomb", "seq")])
 
@@ -203,11 +233,14 @@ def gemv(x, weight, bias, P, block_n=None, num_warps=4, out_f32=False):
     B, K = x.shape
     N = weight.shape[0]
     assert x.is_contiguous() and weight.is_contiguous()
-    if P["lred"] == "seq" or (P.get("wcomb") == "seq" and P["L"] // P.get("warp", 32) > 8) \
+    if (P["lred"] == "seq" and P["L"] > 64) or (P.get("wcomb") == "seq" and P["L"] // P.get("warp", 32) > 8) \
             or (P["acc"] != "one" and max(P["V"], P.get("U", 1)) > 8):
         raise NotImplementedError(f"parameter set not supported by the kernel: {P}")
     args = _launch_args(P, K)
     BP = triton.next_power_of_2(max(B, 2))
+    tuned = _TUNE.get((N, K, BP))
+    if block_n is None and tuned is not None:
+        block_n, num_warps = tuned
     bn = block_n or max(1, min(16, 2048 // (BP * args["L"] * args["U"] * args["V"])))
     bn = triton.next_power_of_2(bn)
     y = torch.empty(B, N, dtype=torch.float32 if out_f32 else torch.float16, device=x.device)

@@ -1,0 +1,128 @@
+model.layers.0.self_attn.q_proj    N=  1536 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.0.self_attn.k_proj    N=   256 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:ok | m inside 128+m 1:x 2:ok 3:ok 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.0.self_attn.v_proj    N=   256 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:ok | m inside 128+m 1:x 2:ok 3:ok 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.0.self_attn.o_proj    N=  1536 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.0.mlp.gate_proj       N=  8960 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:x 31:x 33:x 59:ok 64:ok 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:ok 31:ok 33:ok 59:x 64:x 65:ok 100:ok 127:ok
+model.layers.0.mlp.up_proj         N=  8960 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:x 31:x 33:x 59:ok 64:ok 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:ok 31:ok 33:ok 59:x 64:x 65:ok 100:ok 127:ok
+model.layers.0.mlp.down_proj       N=  1536 K= 8960 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.14.self_attn.q_proj   N=  1536 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.14.self_attn.k_proj   N=   256 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:ok | m inside 128+m 1:x 2:ok 3:ok 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.14.self_attn.v_proj   N=   256 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:ok | m inside 128+m 1:x 2:ok 3:ok 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.14.self_attn.o_proj   N=  1536 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.14.mlp.gate_proj      N=  8960 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:x 31:x 33:x 59:ok 64:ok 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:ok 31:ok 33:ok 59:x 64:x 65:ok 100:ok 127:ok
+model.layers.14.mlp.up_proj        N=  8960 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:x 31:x 33:x 59:ok 64:ok 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:ok 31:ok 33:ok 59:x 64:x 65:ok 100:ok 127:ok
+model.layers.14.mlp.down_proj      N=  1536 K= 8960 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.27.self_attn.q_proj   N=  1536 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.27.self_attn.k_proj   N=   256 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:ok | m inside 128+m 1:x 2:ok 3:ok 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.27.self_attn.v_proj   N=   256 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:ok | m inside 128+m 1:x 2:ok 3:ok 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.27.self_attn.o_proj   N=  1536 K= 1536 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+model.layers.27.mlp.gate_proj      N=  8960 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:x 31:x 33:x 59:ok 64:ok 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:ok 31:ok 33:ok 59:x 64:x 65:ok 100:ok 127:ok
+model.layers.27.mlp.up_proj        N=  8960 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:x 31:x 33:x 59:ok 64:ok 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:ok 31:ok 33:ok 59:x 64:x 65:ok 100:ok 127:ok
+model.layers.27.mlp.down_proj      N=  1536 K= 8960 | rows M256:1024 M384:1536 M512:2048 M768:3072 M1024:3072 | partial m vs 128-call 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:x 33:x 59:x 64:x 65:x 100:x 127:x
+lm_head                            N=151936 K= 1536 | rows M256:ok M384:ok M512:ok M768:ok M1024:ok | partial m vs 128-call 1:x 2:ok 3:ok 7:ok 8:ok 16:ok 31:x 33:x 59:x 64:x 65:ok 100:ok 127:ok | m inside 128+m 1:x 2:x 3:x 7:x 8:x 16:x 31:ok 33:ok 59:ok 64:ok 65:ok 100:ok 127:ok
+   head, last row from the last t rows only: t2:ok t4:ok t8:ok t16:ok t32:x t64:x
+Part B, RMSNorm rows that differ (whole pass vs per chunk): {'hidden-like M256': 0, 'hidden-like M768': 0, 'hidden-like 128+59': 0, 'real M256': 0, 'real M768': 0, 'real 128+59': 0}
+Part C C1 one prompt, all chunks in one pass            cache DIFF  logits DIFF  token same
+Part C C2 two prompts in one pass                       cache DIFF  logits DIFF  token same
+Part C C3 one prompt, 2 chunks per pass                 cache DIFF  logits DIFF  token same
+Part C C4 = C1 with norms over the whole pass           cache DIFF  logits DIFF  token same
+Part C C5 = C1 with per-chunk linears (control)         cache EXACT  logits EXACT  token same
+Part D model.layers.0.self_attn.q_proj    M128: 0.150 ms (0.150/128 rows)  M256: 0.207 ms (0.104/128 rows)  M384: 0.194 ms (0.065/128 rows)  M512: 0.288 ms (0.072/128 rows)  M768: 0.234 ms (0.039/128 rows)  M1024: 0.320 ms (0.040/128 rows)
+Part D model.layers.0.self_attn.k_proj    M128: 0.057 ms (0.057/128 rows)  M256: 0.066 ms (0.033/128 rows)  M384: 0.067 ms (0.022/128 rows)  M512: 0.075 ms (0.019/128 rows)  M768: 0.092 ms (0.015/128 rows)  M1024: 0.093 ms (0.012/128 rows)
+Part D model.layers.0.self_attn.v_proj    M128: 0.055 ms (0.055/128 rows)  M256: 0.064 ms (0.032/128 rows)  M384: 0.069 ms (0.023/128 rows)  M512: 0.067 ms (0.017/128 rows)  M768: 0.080 ms (0.013/128 rows)  M1024: 0.082 ms (0.010/128 rows)
+Part D model.layers.0.self_attn.o_proj    M128: 0.088 ms (0.088/128 rows)  M256: 0.116 ms (0.058/128 rows)  M384: 0.106 ms (0.035/128 rows)  M512: 0.141 ms (0.035/128 rows)  M768: 0.149 ms (0.025/128 rows)  M1024: 0.200 ms (0.025/128 rows)
+Part D model.layers.0.mlp.gate_proj       M128: 0.200 ms (0.200/128 rows)  M256: 0.282 ms (0.141/128 rows)  M384: 0.417 ms (0.139/128 rows)  M512: 0.526 ms (0.132/128 rows)  M768: 1.061 ms (0.177/128 rows)  M1024: 1.814 ms (0.227/128 rows)
+Part D model.layers.0.mlp.up_proj         M128: 0.283 ms (0.283/128 rows)  M256: 0.507 ms (0.254/128 rows)  M384: 0.674 ms (0.225/128 rows)  M512: 0.766 ms (0.192/128 rows)  M768: 1.333 ms (0.222/128 rows)  M1024: 1.732 ms (0.217/128 rows)
+Part D model.layers.0.mlp.down_proj       M128: 0.364 ms (0.364/128 rows)  M256: 0.546 ms (0.273/128 rows)  M384: 0.626 ms (0.209/128 rows)  M512: 0.763 ms (0.191/128 rows)  M768: 1.260 ms (0.210/128 rows)  M1024: 1.606 ms (0.201/128 rows)
+Part D lm_head                            M128: 5.138 ms (5.138/128 rows)  M256: 8.380 ms (4.190/128 rows)  M384: 11.697 ms (3.899/128 rows)  M512: 14.573 ms (3.643/128 rows)  M768: 23.270 ms (3.878/128 rows)  M1024: 27.933 ms (3.492/128 rows)
+Part D all 28 layers' linears (no head): M128: 33.5 ms = 33.5 per 128 rows  M256: 50.1 ms = 25.0 per 128 rows  M384: 60.3 ms = 20.1 per 128 rows  M512: 73.6 ms = 18.4 per 128 rows  M768: 117.9 ms = 19.6 per 128 rows  M1024: 163.7 ms = 20.5 per 128 rows
+Part D 768-token prompt, oracle chunk loop (eager)          229.3 ms wall
+Part D 768-token prompt, one pass, all chunks (eager)       202.6 ms wall
+Part D 768-token prompt, two chunks per pass (eager)        214.3 ms wall
+/usr/local/lib/python3.13/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+USDT:2026-12-21 06:40:14 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:15 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+Part D GPU kernel time, oracle           164.8 ms
+USDT:2026-12-21 06:40:16 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:17 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+Part D GPU kernel time, one_pass         184.9 ms
+USDT:2026-12-21 06:40:18 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:18 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+Part D GPU kernel time, two_per_pass     180.2 ms
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-21 06:40:19 2088:2088 ActivityProfilerController.cpp:455] profiler_stop
+Part E model.layers.0.self_attn.q_proj M59  ['turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn']
+Part E model.layers.0.self_attn.q_proj M128 ['Memset (Device)', 'turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn']
+Part E model.layers.0.self_attn.q_proj M768 ['turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn']
+Part E model.layers.0.self_attn.k_proj M59  ['void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half', 'void cutlass::Kernel2<cutlass_75_tensorop_f16_s1688gemm_relu_f16_64x64_tn_align8>(cutlass_75_tensoro']
+Part E model.layers.0.self_attn.k_proj M128 ['turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn', 'void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half']
+Part E model.layers.0.self_attn.k_proj M768 ['turing_fp16_s1688gemm_fp16_64x128_sliced1x2_ldg8_relu_f2f_tn']
+Part E model.layers.0.self_attn.v_proj M59  ['void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half', 'void cutlass::Kernel2<cutlass_75_tensorop_f16_s1688gemm_relu_f16_64x64_tn_align8>(cutlass_75_tensoro']
+Part E model.layers.0.self_attn.v_proj M128 ['turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn', 'void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half']
+Part E model.layers.0.self_attn.v_proj M768 ['turing_fp16_s1688gemm_fp16_64x128_sliced1x2_ldg8_relu_f2f_tn']
+Part E model.layers.0.self_attn.o_proj M59  ['turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_f2f_tn']
+Part E model.layers.0.self_attn.o_proj M128 ['Memset (Device)', 'turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn']
+Part E model.layers.0.self_attn.o_proj M768 ['turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_stages_32x1_tn']
+Part E model.layers.0.mlp.gate_proj M59     ['turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_tn']
+Part E model.layers.0.mlp.gate_proj M128    ['turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn']
+Part E model.layers.0.mlp.gate_proj M768    ['turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn']
+Part E model.layers.0.mlp.up_proj M59       ['turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_tn']
+Part E model.layers.0.mlp.up_proj M128      ['turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn']
+Part E model.layers.0.mlp.up_proj M768      ['turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn']
+Part E model.layers.0.mlp.down_proj M59     ['Memset (Device)', 'turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn']
+Part E model.layers.0.mlp.down_proj M128    ['Memset (Device)', 'turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn']
+Part E model.layers.0.mlp.down_proj M768    ['turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_stages_32x1_tn']
+Part E lm_head M59                          ['turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn']
+Part E lm_head M128                         ['turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn']
+Part E lm_head M768                         ['turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn']
+
+VERDICT: {"big_M_rows_exact_all_shapes": {"256": false, "384": false, "512": false, "768": false, "1024": false}, "partial_inside_big_exact": {"1": false, "2": false, "3": false, "7": false, "8": false, "16": false, "31": false, "33": false, "59": false, "64": false, "65": false, "100": false, "127": false}, "whole_forward": {"C1 one prompt, all chunks in one pass": {"cache_exact": false, "logits_exact": false, "token_same": true}, "C2 two prompts in one pass": {"cache_exact": false, "logits_exact": false, "token_same": true}, "C3 one prompt, 2 chunks per pass": {"cache_exact": false, "logits_exact": false, "token_same": true}, "C4 = C1 with norms over the whole pass": {"cache_exact": false, "logits_exact": false, "token_same": true}, "C5 = C1 with per-chunk linears (control)": {"cache_exact": true, "logits_exact": true, "token_same": true}}}
+(17 s)
+wrote results/multichunk_probe.json

@@ -1,0 +1,8 @@
+CUDA graphs: {'decode': True, 'chunk': True, 'fused': True, 'fused_note': 'ok', 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 4869, 'partial_budget_mib': 4800, 'partial_build_s': 38.7, 'shadow': True, 'shadow_note': 'ok', 'shadow_budget_mib': 2786, 'multi': False, 'multi_note': 'exact but no faster (6 chunks: 181.35 ms vs 6 x 28.73)', 'multi_slice': ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'down_proj'], 'calibration_ms': {'decode': 20.08, 'chunk': 36.79, 'chunk_nf': 28.73, 'multi_per_chunk': 26.96, 'multi_base': 19.59, 'multi_2': 73.51, 'multi_6': 181.35}, 'bdecode': False, 'bdecode_note': "ValueError('bcast: B=2: logits of row 0 differ at step 0')", 'bdecode_build_s': 0.3, 'captured': True, 'enabled': True}
+[ 1/2] P1   pressure p95_worst_gap_ms    421.5 ->    131.5 ms (3.21x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.55x)  peak 11233 MiB  [163s]  4 steady x 768 + 20 delayed x 768 at offset 0 (maximum load)
+[ 2/2] B6   burst    p95_ttft_ms  53915.8 ->  25303.5 ms (2.13x) = 20.00/20 ok             exact 1.000  sim 19.98 (2.00x)  peak 11233 MiB  [176s]  24 x 768 tokens at once, 64 outputs: 16 queued behind 8 slots
+
+=== summary (338s) ===
+burst    mean 20.00/20 over 1 traces (simulator 19.98); all exact: True; max optimized peak 11233 MiB
+pressure mean 20.00/20 over 1 traces (simulator 20.00); all exact: True; max optimized peak 11233 MiB
+wrote results/strict_heavy_t4.json
