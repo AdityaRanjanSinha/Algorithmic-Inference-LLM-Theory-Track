@@ -57,11 +57,14 @@ def live_bytes() -> int:
 
 
 class DecodeShadow:
-    __slots__ = ("K", "V", "n", "cap", "nbytes", "__weakref__")
+    __slots__ = ("KV", "K", "V", "n", "cap", "nbytes", "__weakref__")
 
     def __init__(self, layers: int, heads: int, hd: int, cap: int, device):
-        self.K = torch.empty(layers, heads, cap, hd, dtype=torch.float32, device=device)
-        self.V = torch.empty(layers, heads, cap, hd, dtype=torch.float32, device=device)
+        # K and V of one layer side by side, so that one copy adds a new token to both (batched decode);
+        # a [1, heads, L, hd] slice of K or V has the same strides as with separate tensors
+        self.KV = torch.empty(layers, 2, heads, cap, hd, dtype=torch.float32, device=device)
+        self.K = self.KV[:, 0]
+        self.V = self.KV[:, 1]
         self.n = [0] * layers                 # tokens already in the shadow, per layer
         self.cap = cap
         self.nbytes = 2 * self.K.numel() * 4
@@ -71,7 +74,7 @@ class DecodeShadow:
         if self.nbytes:
             _LIVE["bytes"] -= self.nbytes
             self.nbytes = 0
-            self.K = self.V = None
+            self.KV = self.K = self.V = None
 
     def __del__(self):
         try:
@@ -130,9 +133,9 @@ def release(cache) -> None:
         setattr(cache, ATTR, None)
 
 
-def attend(sh: DecodeShadow, i: int, q, k, v, out, sf: float, groups: int) -> None:
-    """Attention of one new token (q: [1, heads, 1, hd]) for layer i, written into out ([1, 1, heads, hd]).
-    k, v: the layer's float16 cache after this token was appended ([1, kv_heads, L, hd])."""
+def attend_f32(sh: DecodeShadow, i: int, q, k, v, sf: float, groups: int):
+    """Attention of one new token (q: [1, heads, 1, hd]) for layer i, before the final rounding: float32
+    [1, heads, 1, hd]. k, v: the layer's float16 cache after this token was appended ([1, kv_heads, L, hd])."""
     _, kvh, L, hd = k.shape
     if sh.n[i] == L - 1:                    # add the new token only
         a, b = L - 1, L
@@ -148,5 +151,22 @@ def attend(sh: DecodeShadow, i: int, q, k, v, out, sf: float, groups: int) -> No
     query = q.to(torch.float32) * sf
     attn = torch.matmul(query, sh.K[i:i + 1, :, :L, :].transpose(-2, -1))
     attn = torch.softmax(attn, -1)
-    o = torch.matmul(attn, sh.V[i:i + 1, :, :L, :])
+    return torch.matmul(attn, sh.V[i:i + 1, :, :L, :])
+
+
+def attend(sh: DecodeShadow, i: int, q, k, v, out, sf: float, groups: int) -> None:
+    """attend_f32, written into out ([1, 1, heads, hd], float16)."""
+    o = attend_f32(sh, i, q, k, v, sf, groups)
     out.copy_(o.transpose(1, 2))       # float32 -> float16 rounding, the same conversion as .to(float16)
+
+
+def attend_staged(sh: DecodeShadow, i: int, L: int, row, query, o_out) -> None:
+    """Batched decode (round 15): the new token's K*sf and V rows ([2, heads, hd] float32) and the scaled query
+    ([1, heads, 1, hd] float32, the single-stream layout) were already computed for all streams inside the CUDA
+    graph, with the same elementwise operations as attend_f32. Here: one copy into the shadow, then the same
+    two products and softmax on the same numbers; o_out ([1, heads, 1, hd] float32) receives the result."""
+    sh.KV[i, :, :, L - 1, :].copy_(row)
+    sh.n[i] = L
+    attn = torch.matmul(query, sh.K[i:i + 1, :, :L, :].transpose(-2, -1))
+    attn = torch.softmax(attn, -1)
+    torch.matmul(attn, sh.V[i:i + 1, :, :L, :], out=o_out)

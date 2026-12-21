@@ -111,6 +111,17 @@ class BatchedDecode:
         self.vb = [[torch.empty_strided((1, kvh, 1, self.hd), self.v_layout, dtype=dtype, device=dev)
                     for _ in range(B)] for _ in range(self.L)]
         self.attn_out = [torch.zeros(B, 1, self.heads, self.hd, dtype=dtype, device=dev) for _ in range(self.L)]
+        # round 15 (DOTC_BDEC_STAGED): the elementwise part of every stream's attention runs inside the graphs:
+        # the new token's K*sf and V rows (stage), the scaled float32 query (qf, single-stream layout), and the
+        # float32 -> float16 conversion of the outputs (obuf -> attn_out). Outside the graphs, per stream and
+        # layer, only the cache append, one shadow copy, two products and the softmax are left.
+        self.staged = os.environ.get("DOTC_BDEC_STAGED", "1") != "0"
+        if self.staged:
+            f32 = torch.float32
+            self.stage = [torch.zeros(B, 2, self.heads, self.hd, dtype=f32, device=dev) for _ in range(self.L)]
+            self.qf = [[torch.empty_strided((1, self.heads, 1, self.hd), self.q_layout, dtype=f32, device=dev)
+                        for _ in range(B)] for _ in range(self.L)]
+            self.obuf = [torch.zeros(B, self.heads, 1, self.hd, dtype=f32, device=dev) for _ in range(self.L)]
         self.h = [None] * (self.L + 1)
         self._pending = None
         self.graphs = None
@@ -175,9 +186,22 @@ class BatchedDecode:
             self.qb[i][b].copy_(q[:, :, b:b + 1])
             self.kb[i][b].copy_(k[:, :, b:b + 1])
             self.vb[i][b].copy_(v[:, :, b:b + 1])
+        if self.staged:
+            # the same elementwise steps as dotc/shadow.attend_f32 for the new token: float16 -> float32 (exact),
+            # kv heads repeated to all heads, K times sf, query = q.to(float32) * sf (one multiply each)
+            B, kvh, g, hd = self.B, k.shape[1], self.groups, self.hd
+            st = self.stage[i]
+            st[:, 0].view(B, kvh, g, hd).copy_(k[0].transpose(0, 1).unsqueeze(2).expand(B, kvh, g, hd))
+            st[:, 0].mul_(self.sf)
+            st[:, 1].view(B, kvh, g, hd).copy_(v[0].transpose(0, 1).unsqueeze(2).expand(B, kvh, g, hd))
+            q32 = q.to(torch.float32) * self.sf
+            for b in range(B):
+                self.qf[i][b].copy_(q32[:, :, b:b + 1])
 
     def _post_attention(self, i):
         layer = self.layers[i]
+        if self.staged:                 # float32 -> float16, as out.copy_(o.transpose(1, 2)) per stream
+            self.attn_out[i].copy_(self.obuf[i].transpose(1, 2))
         a = self.attn_out[i].reshape(self.B, -1)
         a = self.linear(a, layer.self_attn.o_proj).view(self.B, 1, -1)
         mlp = layer.mlp
@@ -217,6 +241,22 @@ class BatchedDecode:
 
     def _attention(self, i, caches, shadows):
         attn = self.layers[i].self_attn
+        if self.staged:
+            for b, cache in enumerate(caches):
+                k, v = cache.update(self.kb[i][b], self.vb[i][b], attn.layer_idx)
+                sh = shadows[b]
+                L = k.shape[2]
+                ob = self.obuf[i][b:b + 1]
+                if sh is not None and sh.n[i] == L - 1:
+                    _shadow.attend_staged(sh, i, L, self.stage[i][b], self.qf[i][b], ob)
+                elif sh is not None:           # first decode after the prompt: the whole shadow is filled
+                    ob.copy_(_shadow.attend_f32(sh, i, self.qb[i][b], k, v, self.sf, self.groups))
+                else:
+                    o, _ = self.attn_fn(attn, self.qb[i][b], k, v, None, dropout=0.0, scaling=attn.scaling,
+                                        sliding_window=attn.sliding_window, position_ids=self.pos[:, b:b + 1],
+                                        use_cache=True)
+                    ob.copy_(o.transpose(1, 2))       # float16 -> float32 -> float16 later: exact
+            return
         for b, cache in enumerate(caches):
             k, v = cache.update(self.kb[i][b], self.vb[i][b], attn.layer_idx)
             sh = shadows[b]

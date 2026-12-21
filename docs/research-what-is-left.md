@@ -462,3 +462,22 @@ does it.
 - What is left in a pass: the linears for 8 rows cost about 21 ms, the rest (~5 ms per stream) is per-stream work:
   attention runs eagerly, one stream at a time (about 12 small launches per stream and layer), and the norms run per
   row. With that cut to ~1 ms per stream ("r14lo" table) the simulator gives P4 1.74x and strict Pressure 19.79.
+
+## Round 15 (21 Dec): the per-stream part of a batched pass
+
+A pass grows by about 6-7 ms per extra stream on the T4, although the linears for 8 rows cost only ~21 ms in all.
+Per stream and layer, attention runs eagerly (it changes shape every token, so it cannot be in a CUDA graph):
+cache append (2 launches), shadow update (K copy, x sf, V copy), query (to float32, x sf), two products, softmax,
+output conversion: 11 launches plus view operations, ~28 x 8 = 224 rounds of them for an 8-stream pass. That points
+at the CPU (launch overhead), not the GPU.
+
+- Built: the elementwise steps now run for all streams at once inside the CUDA graphs (`DOTC_BDEC_STAGED`, on by
+  default): the new token's K*sf and V rows go to a staging buffer, the scaled query is written in the single-stream
+  layout, and the float32 -> float16 conversion of all outputs runs at the start of the next graph piece. Outside
+  the graphs, per stream and layer: cache append, ONE copy into the shadow (K and V now sit side by side in one
+  tensor), two products and the softmax (`dotc/shadow.attend_staged`). Same operations on the same numbers, so
+  the bits cannot change; CPU tests (bitwise vs plain decodes, float16 and float32, with and without shadow) pass,
+  and leaving out the x sf step makes them fail (negative control). The build-time check guards the T4.
+- `tools/profile_bdecode.py` (Colab step 20) measures, for 2/4/8 streams, staged vs round 14: wall time, CPU launch
+  time and summed GPU kernel time, so we see whether the pass waits on the CPU.
+- Simulator on the rehearsal seeds 100-109 with the round-14 pass table: Pressure 19.22 -> 20.00, Burst 19.43 (same).
