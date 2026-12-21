@@ -397,3 +397,52 @@ forwards. Sensitivity (simulator): every 1 ms off a decode is worth about +0.1 o
   reproduces cuBLAS's saved outputs on all six shapes under the CPU interpreter. Next: `tools/check_gemv.py` on the
   T4 (Colab step 18): every row vs F.linear on real weights for B = 1..8, launch-setting search, and whether the
   build switches batched decoding on.
+
+## Round 13 on the T4 (21 Dec, `results/gemv_check*`, `results/graph_check_r13_log.txt`, Colab step 18)
+
+- The multi-row kernel is exact: every row equals F.linear on that row alone for all seven projections of layers 0,
+  14 and 27 and the output head, for B = 1..8, random inputs at three scales and real hidden states; whole batched
+  decodes (B = 2, 4, 8) give the plain decodes' logits, tokens and caches. The build switched batched decoding on.
+- But it is slow per call: 2-2.5x slower than cuBLAS on one row (q_proj 0.147 vs 0.055 ms, gate 0.38 vs 0.18,
+  output head 3.8 vs 2.4), flat up to 4 rows. One pass: 2 streams 39 ms (one by one 35-37), 4 streams 40 ms (71-72),
+  8 streams 62-65 ms (141-145). Rows 5-8 cost more because the kernel pads them to 8.
+- Simulated with these measured pass times, batched decoding loses: strict Pressure 18.58 -> 17.61. Two reasons.
+  (1) A pass of 2 costs more than 2 single decodes, and the start-up gap grows: the first stream's second token now
+  waits for a whole 40 ms pass. (2) The policy, after a junior was decoded by the starvation guard just before a
+  chunk, did not let the other started streams ride along.
+- What the pass costs is almost all kernel time (pass of 2 and of 4 cost the same), so the fix is a faster exact
+  kernel, not a different schedule. With a kernel at cuBLAS speed, pass ~ 19-22 ms for 2-4 streams, 26 for 8 (the
+  "fast" table below).
+
+## Round 14 (21 Dec): an exact decode kernel in plain CUDA
+
+Why the Triton kernel is slow: each loop step loads one fp16 value per thread (a [rows x 16 lanes] tile), and
+Triton picks the thread layout, so loads are 2 bytes wide and there is little work in flight. The order of
+additions does not force that: it only fixes which products each lane adds and in which order, not which thread
+does it.
+
+- `dotc/gemv_cuda.py`: a thread owns G neighbouring lanes of one output row (G = 8: one 16-byte load per step gives
+  one product for each of its lanes, for every input row). Each lane keeps its own float32 running sum in loop order
+  (per K segment for q/o/gate/up, segments added in order); fmaf is exact here because fp16 x fp16 products are
+  exact in float32. The lane sums go to shared memory, and one thread per (row, input row) adds them in the family's
+  order (left fold for q/o/gate/up, halving for k/v/down/lm_head), adds the bias in float32 and rounds once. Same
+  arithmetic, value for value, as the Triton kernel, including the zero every sum starts from.
+- Compiled at run time with the NVRTC library that ships with PyTorch (no CUDA toolkit or headers needed: fp16 is
+  converted with two PTX instructions), loaded with PyTorch's own module loader, launched on the current stream so
+  it is captured in the decode's CUDA graphs. Compiles in 0.1-0.6 s; no register spills for the T4.
+- Tested without a GPU: the same source compiles with g++ (HOST_EMU) and runs the two phases thread by thread;
+  `tests/test_gemv_cuda.py` compares it bit for bit with the numpy emulator of each family (float32 sums and fp16
+  outputs, with and without bias, B = 1..8, several launch settings) plus a negative control. 44 CPU tests pass.
+- `tools/tune_gemv_cuda.py` (Colab step 19): for each shape and B = 2..8 tries G in {2, 4, 8}, 32/64/128 threads
+  and 2/4/8 steps loaded ahead, keeps the fastest setting whose float32 sums equal the Triton kernel's and whose
+  outputs equal F.linear per row, checks the winners again on three layers with real hidden states, and writes
+  `dotc/gemv_cuda_tune.json`. `dotc/gemv.linear` uses an entry only if it exists (else Triton). DOTC_GEMV_CUDA=0
+  turns it off. The whole-decode check at graph build still guards everything.
+- Policy: ride-along now also runs when the starvation guard starts a pass just before a chunk (it was only checked
+  once, earlier in the step). While nothing is protected yet (a cohort starting up) and batched decoding is on,
+  juniors are served after 1.0 instead of 1.5 x (round + chunk): a pass serves all of them for about one decode.
+- Simulator, strict traces (27), mean / Burst / Pressure, pass-time tables: off 18.16 / 17.83 / 18.58;
+  measured round-13 kernel 17.77 / 17.89 / 17.61 (before the policy fix); "mid" {2: 26, 4: 28, 8: 36 ms}
+  18.45 / 17.63 / 19.47; "fast" {2: 19.5, 4: 21.5, 8: 26 ms} 18.75 / 17.89 / 19.83 (P4 0.96x -> ~1.0x, P5 1.62x ->
+  1.72x). Held-out random 100-139 Pressure: off 19.75, mid 19.96, fast 20.00 (Burst unchanged, 19.42-19.43).
+  The build measures the real pass times and the engine batches only when the pass beats one-by-one.

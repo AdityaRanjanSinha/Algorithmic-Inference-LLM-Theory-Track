@@ -29,6 +29,7 @@ class CostModel:
     bdecode_base: float = 0.0       # batched decode (round 13): one pass of B >= 2 streams costs
     bdecode_per: float = 0.0        #   bdecode_base + B * bdecode_per + decode_per_ctx * (sum of contexts)
     bdecode_max: int = 8            #   0 = no batched decode in the simulation
+    bdecode_table: dict = None      # {B: ms of one pass} measured on the T4 (overrides base + per; contexts added)
 
     def decode(self, ctx: int) -> float:
         return self.decode_base + self.decode_per_ctx * ctx
@@ -76,7 +77,7 @@ class SimExecutor:
         self.multi_ok = cost.multi_per_chunk > 0
         self.multi_max = 8
         self.multi_finals = bool(cost.multi_finals)
-        self.bdecode_ok = cost.bdecode_per > 0
+        self.bdecode_ok = cost.bdecode_per > 0 or bool(cost.bdecode_table)
         self.bdecode_max = int(cost.bdecode_max)
 
     def now(self) -> float:
@@ -100,16 +101,25 @@ class SimExecutor:
             return 0.0
         if len(ctxs) == 1:
             return self.cost.decode(ctxs[0])
-        return self.cost.bdecode_base + self.cost.bdecode_per * len(ctxs) + self.cost.decode_per_ctx * sum(ctxs)
+        return min(self._pass_ms(ctxs), sum(self.cost.decode(c) for c in ctxs))
+
+    def _pass_ms(self, ctxs):
+        B, tab = len(ctxs), self.cost.bdecode_table
+        if tab:
+            base = tab[min(b for b in tab if b >= B)]
+        else:
+            base = self.cost.bdecode_base + self.cost.bdecode_per * B
+        return base + self.cost.decode_per_ctx * sum(ctxs)
 
     def decode_multi(self, items):
-        if len(items) == 1:
-            return [self.decode(*items[0])[1]]
+        if len(items) == 1 or self._pass_ms([len(c.toks) + 1 for c, _ in items]) >= \
+                sum(self.cost.decode(len(c.toks) + 1) for c, _ in items):
+            return [self.decode(c, t)[1] for c, t in items]
         out = []
         for cache, tok in items:
             cache.toks = cache.toks + (tok,)
             out.append(fake_token(cache.toks))
-        self.clock.advance(self.est_bdecode_ms([len(c.toks) for c, _ in items]))
+        self.clock.advance(self._pass_ms([len(c.toks) for c, _ in items]))
         return out
 
     def new_cache(self):

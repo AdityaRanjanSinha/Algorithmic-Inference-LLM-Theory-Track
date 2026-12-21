@@ -32,7 +32,7 @@ from .graphs import SegmentedForward, check_partial, check_shadow, self_check
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
 # in the same worker (warmup -> timed replays). They only steer the scheduler's budget, never the tokens.
 _PRIOR = {"decode": 25.0, "chunk": 45.0, "chunk_nf": 40.0, "multi_base": 8.0, "multi_per_chunk": 22.0,
-          "bdecode_base": 14.0, "bdecode_per": 4.0}
+          "bdecode_base": 14.0, "bdecode_per": 4.0, "bdecode_scale": 1.0}
 
 
 # Piecewise-graph forwards are built once per model and device (capturing takes a few seconds, done during the
@@ -166,7 +166,7 @@ def calibrate(model, device, seg1, seg128, mf=None, reps=3):
 
 
 @torch.inference_mode()
-def time_bdecode(model, device, seg1, bds, sizes=(2, 4, 6, 8), reps=3):
+def time_bdecode(model, device, seg1, bds, sizes=(2, 3, 4, 5, 6, 7, 8), reps=3):
     """Build-time timing of batched decode passes (scratch caches of random tokens, released afterwards):
     ({B: ms of one B-stream pass}, ms of one single-stream decode), contexts of ~200 tokens."""
     import statistics
@@ -319,6 +319,11 @@ class RealExecutor:
         self._multi_per = _PRIOR["multi_per_chunk"]
         self._bdec_base = _PRIOR["bdecode_base"]
         self._bdec_per = _PRIOR["bdecode_per"]
+        # measured time of one batched pass per number of streams (build-time timing on this GPU); the pass time
+        # jumps where the kernel's row tile doubles (2-4 rows share one tile size, 5-8 the next), so a table, not
+        # a line. Scaled online by the ratio of measured to table time.
+        self._bdec_table = {int(k): float(v) for k, v in self.graph_status.get("bdecode_ms", {}).items()}
+        self._bdec_scale = _PRIOR["bdecode_scale"]
         self.alpha = 0.2
         self.timing_log = []    # (kind, tokens, ctx, ms) for calibration and the report
 
@@ -349,7 +354,15 @@ class RealExecutor:
             return 0.0
         if len(ctxs) == 1:
             return self.est_decode_ms(ctxs[0])
-        return self._bdec_base + self._bdec_per * len(ctxs)
+        return min(self._pass_ms(len(ctxs)), len(ctxs) * self._dec_ema)
+
+    def _pass_ms(self, B: int) -> float:
+        """Estimated time of a batched pass of B streams (without the one-by-one alternative)."""
+        if self._bdec_table:
+            bigger = [b for b in self._bdec_table if b >= B]
+            base = self._bdec_table[min(bigger)] if bigger else self._bdec_table[max(self._bdec_table)] * B / max(self._bdec_table)
+            return base * self._bdec_scale
+        return self._bdec_base + self._bdec_per * B
 
     def _sync(self):
         if self.cuda:
@@ -394,8 +407,12 @@ class RealExecutor:
             self._multi_per += self.alpha * ((ms - self._multi_base) / n - self._multi_per)
             _PRIOR["multi_per_chunk"] = self._multi_per
         elif kind == "bdecode":
-            self._bdec_per += self.alpha * ((ms - self._bdec_base) / n - self._bdec_per)
-            _PRIOR["bdecode_per"] = self._bdec_per
+            if self._bdec_table:
+                self._bdec_scale += self.alpha * (ms / max(1e-3, self._pass_ms(n) / self._bdec_scale) - self._bdec_scale)
+                _PRIOR["bdecode_scale"] = self._bdec_scale
+            else:
+                self._bdec_per += self.alpha * ((ms - self._bdec_base) / n - self._bdec_per)
+                _PRIOR["bdecode_per"] = self._bdec_per
         elif n == 128:
             self._chunk_ema += self.alpha * (ms - self._chunk_ema)
             _PRIOR["chunk"] = self._chunk_ema
@@ -509,8 +526,8 @@ class RealExecutor:
     def decode_multi(self, items):
         """items: [(cache, last token)] of distinct requests. One item: the single path. Several: one batched pass
         (dotc/bdecode.py) in which every row keeps the bits of its own single-stream decode."""
-        if len(items) == 1:
-            return [self.decode(*items[0])[1]]
+        if len(items) == 1 or self._pass_ms(len(items)) >= len(items) * self._dec_ema:
+            return [self.decode(c, x)[1] for c, x in items]      # one by one is faster for so few streams
         t = self.now()
         ev0 = self._start()
         tok = self.bdecs[len(items)].run([c for c, _ in items], [x for _, x in items])

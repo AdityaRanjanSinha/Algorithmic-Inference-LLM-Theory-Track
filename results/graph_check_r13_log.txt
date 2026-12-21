@@ -1,0 +1,18 @@
+graph build + self-check: 65.9 s -> {'decode': True, 'chunk': True, 'fused': True, 'fused_note': 'ok', 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 4869, 'partial_budget_mib': 4800, 'partial_build_s': 38.3, 'shadow': True, 'shadow_note': 'ok', 'shadow_budget_mib': 2786, 'multi': False, 'multi_note': 'exact but no faster (6 chunks: 169.66 ms vs 6 x 26.75)', 'multi_slice': ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'down_proj'], 'calibration_ms': {'decode': 19.1, 'chunk': 33.11, 'chunk_nf': 26.75, 'multi_per_chunk': 24.68, 'multi_base': 21.6, 'multi_2': 70.95, 'multi_6': 169.66}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 38.95, 4: 39.69, 6: 56.52, 8: 61.93}, 'bdecode_single_ms': 17.89, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 11.6, 'captured': True, 'enabled': True}
+plain transformers   decode  34.40 ms   128-token chunk  36.76 ms
+piecewise graphs     decode  17.69 ms   128-token chunk  30.78 ms   chunk inside a prompt (output head skipped)  29.95 ms
+merged kernels ON : decode  20.64 ms   chunk  29.82 ms   inner chunk  28.11 ms
+merged kernels OFF: decode  22.11 ms   chunk  32.41 ms   inner chunk  31.05 ms   (same graphs, alternating, context ~520-580)
+decode attention shadow, decode time by context: ~128: ON  17.65 / OFF  18.57 ms;  ~512: ON  18.34 / OFF  20.42 ms;  ~1024: ON  19.27 / OFF  23.05 ms
+shadow counters: {'created': 58, 'grown': 1, 'refused': 0}, live now 0 MiB
+multi-chunk prefill not in use: exact but no faster (6 chunks: 169.66 ms vs 6 x 26.75)
+batched decode: 2 streams: one by one 35.0 ms, one pass 40.4 ms (0.87x);  4 streams: one by one 71.0 ms, one pass 40.7 ms (1.74x);  8 streams: one by one 141.3 ms, one pass 68.5 ms (2.06x)
+batched decode build: {'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 38.95, 4: 39.69, 6: 56.52, 8: 61.93}, 'bdecode_single_ms': 17.89, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 11.6}
+wrote public-inputs.json
+b0: exact
+b1: exact
+b2: exact
+b3: exact
+b4: exact
+b5: exact
+ALL EXACT

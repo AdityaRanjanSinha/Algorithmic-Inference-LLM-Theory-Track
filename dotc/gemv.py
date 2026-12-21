@@ -34,6 +34,7 @@ except Exception:                       # pragma: no cover
 
 PARAMS_FILE = Path(__file__).with_name("gemv_params.json")
 TUNE_FILE = Path(__file__).with_name("gemv_tune.json")     # {"N,K,BP": [block_n, num_warps]} measured on the T4
+CUDA_TUNE_FILE = Path(__file__).with_name("gemv_cuda_tune.json")   # {"N,K,B": [G, threads, unroll]}: CUDA kernel
 INTERPRET = os.environ.get("TRITON_INTERPRET", "0") == "1"
 _COMB = {"seq": 0, "half": 1, "adj": 2}
 # probe names (tools/probe_gemv_order.py) -> (N, K, bias) of Qwen2.5-1.5B; v_proj has k_proj's shape, up_proj
@@ -42,6 +43,7 @@ _SHAPES = {"q_proj": (1536, 1536, True), "k_proj": (256, 1536, True), "o_proj": 
            "gate_proj": (8960, 1536, False), "down_proj": (1536, 8960, False), "lm_head": (151936, 1536, False)}
 _TABLE = {}
 _TUNE = {}
+_CUDA_TUNE = {}
 
 
 def load_params(path=PARAMS_FILE):
@@ -59,7 +61,16 @@ def available() -> bool:
         _TABLE.update(load_params())
         if TUNE_FILE.exists():
             _TUNE.update({tuple(int(v) for v in k.split(",")): tuple(c) for k, c in json.loads(TUNE_FILE.read_text()).items()})
+        if CUDA_TUNE_FILE.exists():
+            load_cuda_tune(json.loads(CUDA_TUNE_FILE.read_text()))
     return bool(_TABLE)
+
+
+def load_cuda_tune(d):
+    """{"N,K,B": [G, threads, unroll]} -> the CUDA kernel (dotc/gemv_cuda.py) is used for those shapes and row
+    counts (each entry was checked bit for bit on the T4 before it was written); DOTC_GEMV_CUDA=0 turns it off."""
+    _CUDA_TUNE.clear()
+    _CUDA_TUNE.update({tuple(int(v) for v in k.split(",")): tuple(c) for k, c in d.items()})
 
 
 if HAVE_TRITON:
@@ -252,11 +263,17 @@ def gemv(x, weight, bias, P, block_n=None, num_warps=4, out_f32=False):
 
 
 def linear(x, mod):
-    """Row-exact multi-row F.linear for dotc/bdecode.BatchedDecode: the fitted kernel for this shape, else B
-    one-row products."""
+    """Row-exact multi-row F.linear for dotc/bdecode.BatchedDecode: the CUDA kernel where the T4 tuning chose it,
+    else the Triton kernel for this shape, else B one-row products."""
     N, K = mod.weight.shape
     P = _TABLE.get((N, K, mod.bias is not None))
     if P is None:
         return torch.cat([F.linear(x[b:b + 1].view(1, 1, -1), mod.weight, mod.bias).view(1, -1)
                           for b in range(x.shape[0])], dim=0)
-    return gemv(x.contiguous(), mod.weight, mod.bias, P)
+    x = x.contiguous()
+    cfg = _CUDA_TUNE.get((N, K, x.shape[0]))
+    if cfg is not None and x.is_cuda and x.data_ptr() % 16 == 0:
+        from dotc import gemv_cuda
+        if gemv_cuda.available() and gemv_cuda.supported(P):
+            return gemv_cuda.gemv(x, mod.weight, mod.bias, P, cfg)
+    return gemv(x, mod.weight, mod.bias, P)

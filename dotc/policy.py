@@ -69,7 +69,8 @@ class TwoClockPolicy:
     def __init__(self, chunk_allowance: float = 1.0, min_chunks: int = 1, slot_freeing: bool = True,
                  seniority: bool = True, junior_factor: float = 3.0, junior_alone_factor: float = 1.5,
                  max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, tie_ms: float = 50.0,
-                 tier_ms: float = 50.0, own_decode: bool = True, ride_along: bool = True, name: str = "twoclock"):
+                 tier_ms: float = 50.0, own_decode: bool = True, ride_along: bool = True, ride_frac: float = 0.5,
+                 junior_alone_factor_bdec: float = 1.0, name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks
         self.slot_freeing = slot_freeing
@@ -82,6 +83,10 @@ class TwoClockPolicy:
         self.tier_ms = tier_ms
         self.own_decode = own_decode
         self.ride_along = ride_along
+        self.ride_frac = ride_frac          # join only if one more row costs at most this share of a single decode
+        # with batched decoding one pass serves every started stream for about the price of one decode, so while
+        # nothing is protected yet (a cohort starting up) juniors are served sooner: shorter start-up gaps
+        self.junior_alone_factor_bdec = junior_alone_factor_bdec
         self.name = name
         self.last = {}               # last step's decision inputs, for the trace / live check
 
@@ -160,7 +165,8 @@ class TwoClockPolicy:
             js = juniors()
             if not js:
                 return []
-            factor = self.junior_factor if protected else self.junior_alone_factor
+            factor = self.junior_factor if protected else (
+                self.junior_alone_factor_bdec if getattr(eng, "bdec", False) else self.junior_alone_factor)
             wait = factor * (eng.est_round_ms(js) + round_ms + chunk_ms)
             now = eng.now()
             return [r for r in sorted(js, key=lambda r: r.last_commit_ms)
@@ -177,10 +183,13 @@ class TwoClockPolicy:
             guarded += 1
         # 2b. ride-along (batched decoding only): once this step runs a decode pass, every other decoding stream
         #     joins it, because one more row costs a few ms where a separate decode costs a whole pass
-        if self.ride_along and getattr(eng, "bdec", False) and getattr(eng, "_dbatch", None):
-            for r in sorted(juniors(), key=lambda r: r.last_commit_ms):
-                if r.decoding and eng.can_commit(r) and r not in eng._dset and len(eng._dbatch) < eng.bdec_max:
-                    yield "decode", r, "ride-along: joins the batched decode pass"
+        def ride():
+            if self.ride_along and getattr(eng, "bdec", False) and getattr(eng, "_dbatch", None):
+                for r in sorted(juniors(), key=lambda r: r.last_commit_ms):
+                    if r.decoding and eng.can_commit(r) and r not in eng._dset and len(eng._dbatch) < eng.bdec_max \
+                            and eng.est_cost("decode", r) <= self.ride_frac * eng.ex.est_decode_ms(eng._ctx(r)):
+                        yield "decode", r, "ride-along: joins the batched decode pass"
+        yield from ride()
         # 3. TTFT clock (if the guard already spent time this step, the first chunk must fit the budget too)
         chunks = 0 if not guarded else self.min_chunks
         while True:
@@ -192,6 +201,7 @@ class TwoClockPolicy:
                 break
             for j in overdue(cost):
                 yield "decode", j, "starvation guard: junior overdue"
+            yield from ride()
             yield "prefill", r, "TTFT clock: oldest prefill" + (" (within budget)" if chunks else "")
             chunks += 1
             yield from self._free_work(eng)          # a finished prefill may make a later prefix free
