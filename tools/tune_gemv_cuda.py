@@ -160,6 +160,7 @@ def main():
     print(f"wrote {args.out} and {gemv.CUDA_TUNE_FILE} ({len(tune)} entries) in {res['seconds']} s")
     # one decode round of B streams, as the engine would run it, with the new kernel in the batched pass
     gemv.load_cuda_tune(tune)
+    torch.cuda.empty_cache()               # the build sizes its graph memory from what is free
     from dotc.bdecode import BatchedDecode, check_bdecode
     from dotc.model_ops import RealExecutor
     ex = RealExecutor(model, "cuda")
