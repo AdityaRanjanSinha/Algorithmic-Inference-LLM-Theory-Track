@@ -446,3 +446,19 @@ does it.
   18.45 / 17.63 / 19.47; "fast" {2: 19.5, 4: 21.5, 8: 26 ms} 18.75 / 17.89 / 19.83 (P4 0.96x -> ~1.0x, P5 1.62x ->
   1.72x). Held-out random 100-139 Pressure: off 19.75, mid 19.96, fast 20.00 (Burst unchanged, 19.42-19.43).
   The build measures the real pass times and the engine batches only when the pass beats one-by-one.
+
+## Round 14 on the T4 (21 Dec, `results/gemv_cuda_tune*`, `graph_check_r14_log.txt`, `strict_r14_t4*`, Colab step 19)
+
+- CUDA kernel: every launch setting tried was exact (float32 sums equal the Triton kernel's, outputs equal F.linear
+  per row); the winners passed the second check (layers 0/14/27 + head, real hidden states, B = 2..8) and whole
+  batched decodes for B = 2, 4, 8. Per call at B = 2 it is as fast as cuBLAS on ONE row (q 0.029 vs 0.031 ms, gate
+  0.118 vs 0.116, down 0.110 vs 0.112, head 2.47 vs 2.91), 2-3x faster than the Triton kernel, and grows slowly
+  with B (B = 8: q 0.059, gate 0.165, down 0.133, head 5.09). `dotc/gemv_cuda_tune.json` (35 entries) committed.
+- One pass (build calibration): 2 streams 20.7 ms, 3: 25.1, 4: 31.2, 5: 39.6, 6: 48.0, 7: 53.3, 8: 60.6; single
+  decode 17.4. Graph check: 2 streams 1.57x, 4 streams 2.12x, 8 streams 2.17x faster than one by one.
+- Strict traces on the T4 (16, 3 runs each): Burst 15.73 -> 16.27, Pressure 18.12 -> 18.86, all exact, peak 10.9 GB.
+  P2 1.89x, P5 3.23x, P4 0.95x -> 1.20x. Simulator with the measured pass table: strict Pressure 18.58 -> 19.30;
+  random Pressure 19.75 -> 20.00 (held-out 100-139) and 19.83 -> 20.00 (seeds 0-59); Burst unchanged.
+- What is left in a pass: the linears for 8 rows cost about 21 ms, the rest (~5 ms per stream) is per-stream work:
+  attention runs eagerly, one stream at a time (about 12 small launches per stream and layer), and the norms run per
+  row. With that cut to ~1 ms per stream ("r14lo" table) the simulator gives P4 1.74x and strict Pressure 19.79.

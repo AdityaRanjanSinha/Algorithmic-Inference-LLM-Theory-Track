@@ -1,0 +1,49 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+L14.q_proj     B=2  cuda best 0.0292 ms (4, 32, 8)  triton 0.0819  2 x cuBLAS 0.0648  (1 row cuBLAS 0.0309)  inexact settings: 0
+L14.q_proj     B=3  cuda best 0.0338 ms (4, 32, 8)  triton 0.0792  3 x cuBLAS 0.0948  (1 row cuBLAS 0.0303)  inexact settings: 0
+L14.q_proj     B=4  cuda best 0.0391 ms (2, 32, 8)  triton 0.0811  4 x cuBLAS 0.1258  (1 row cuBLAS 0.0304)  inexact settings: 0
+L14.q_proj     B=5  cuda best 0.0437 ms (2, 32, 8)  triton 0.1237  5 x cuBLAS 0.1556  (1 row cuBLAS 0.0303)  inexact settings: 0
+L14.q_proj     B=6  cuda best 0.0483 ms (2, 32, 4)  triton 0.1246  6 x cuBLAS 0.1868  (1 row cuBLAS 0.0303)  inexact settings: 0
+L14.q_proj     B=7  cuda best 0.0526 ms (2, 32, 4)  triton 0.1250  7 x cuBLAS 0.2177  (1 row cuBLAS 0.0304)  inexact settings: 0
+L14.q_proj     B=8  cuda best 0.0593 ms (2, 32, 8)  triton 0.1259  8 x cuBLAS 0.2479  (1 row cuBLAS 0.0301)  inexact settings: 0
+L14.k_proj     B=2  cuda best 0.0093 ms (2, 64, 8)  triton 0.0282  2 x cuBLAS 0.0228  (1 row cuBLAS 0.0102)  inexact settings: 0
+L14.k_proj     B=3  cuda best 0.0107 ms (2, 64, 8)  triton 0.0146  3 x cuBLAS 0.0327  (1 row cuBLAS 0.0102)  inexact settings: 0
+L14.k_proj     B=4  cuda best 0.0119 ms (2, 32, 8)  triton 0.0150  4 x cuBLAS 0.0436  (1 row cuBLAS 0.0106)  inexact settings: 0
+L14.k_proj     B=5  cuda best 0.013 ms (2, 32, 8)  triton 0.0420  5 x cuBLAS 0.0539  (1 row cuBLAS 0.0102)  inexact settings: 0
+L14.k_proj     B=6  cuda best 0.0142 ms (2, 32, 8)  triton 0.0418  6 x cuBLAS 0.0639  (1 row cuBLAS 0.0100)  inexact settings: 0
+L14.k_proj     B=7  cuda best 0.0158 ms (2, 32, 8)  triton 0.0419  7 x cuBLAS 0.0741  (1 row cuBLAS 0.0107)  inexact settings: 0
+L14.k_proj     B=8  cuda best 0.0166 ms (2, 32, 8)  triton 0.0420  8 x cuBLAS 0.0837  (1 row cuBLAS 0.0101)  inexact settings: 0
+L14.o_proj     B=2  cuda best 0.0291 ms (4, 32, 8)  triton 0.0786  2 x cuBLAS 0.0612  (1 row cuBLAS 0.0289)  inexact settings: 0
+L14.o_proj     B=3  cuda best 0.0324 ms (4, 32, 8)  triton 0.0737  3 x cuBLAS 0.0898  (1 row cuBLAS 0.0284)  inexact settings: 0
+L14.o_proj     B=4  cuda best 0.0365 ms (2, 32, 8)  triton 0.0754  4 x cuBLAS 0.1187  (1 row cuBLAS 0.0239)  inexact settings: 0
+L14.o_proj     B=5  cuda best 0.0306 ms (2, 32, 8)  triton 0.0729  5 x cuBLAS 0.1137  (1 row cuBLAS 0.0220)  inexact settings: 0
+L14.o_proj     B=6  cuda best 0.0266 ms (2, 32, 8)  triton 0.0714  6 x cuBLAS 0.1350  (1 row cuBLAS 0.0217)  inexact settings: 0
+L14.o_proj     B=7  cuda best 0.0283 ms (2, 32, 8)  triton 0.0659  7 x cuBLAS 0.1505  (1 row cuBLAS 0.0211)  inexact settings: 0
+L14.o_proj     B=8  cuda best 0.0282 ms (2, 32, 8)  triton 0.0662  8 x cuBLAS 0.1713  (1 row cuBLAS 0.0211)  inexact settings: 0
+L14.gate_proj  B=2  cuda best 0.1176 ms (2, 32, 8)  triton 0.2527  2 x cuBLAS 0.2337  (1 row cuBLAS 0.1157)  inexact settings: 0
+L14.gate_proj  B=3  cuda best 0.1201 ms (2, 32, 8)  triton 0.1792  3 x cuBLAS 0.3465  (1 row cuBLAS 0.1157)  inexact settings: 0
+L14.gate_proj  B=4  cuda best 0.1215 ms (2, 32, 8)  triton 0.1840  4 x cuBLAS 0.4693  (1 row cuBLAS 0.1170)  inexact settings: 0
+L14.gate_proj  B=5  cuda best 0.1973 ms (4, 32, 4)  triton 0.5783  5 x cuBLAS 0.7189  (1 row cuBLAS 0.1429)  inexact settings: 0
+L14.gate_proj  B=6  cuda best 0.1501 ms (4, 32, 8)  triton 0.3298  6 x cuBLAS 0.7008  (1 row cuBLAS 0.1165)  inexact settings: 0
+L14.gate_proj  B=7  cuda best 0.148 ms (2, 32, 8)  triton 0.3351  7 x cuBLAS 0.8182  (1 row cuBLAS 0.1163)  inexact settings: 0
+L14.gate_proj  B=8  cuda best 0.1645 ms (2, 32, 8)  triton 0.3193  8 x cuBLAS 0.9331  (1 row cuBLAS 0.1173)  inexact settings: 0
+L14.down_proj  B=2  cuda best 0.1103 ms (2, 64, 8)  triton 0.2996  2 x cuBLAS 0.2224  (1 row cuBLAS 0.1123)  inexact settings: 0
+L14.down_proj  B=3  cuda best 0.1114 ms (2, 64, 8)  triton 0.1372  3 x cuBLAS 0.3343  (1 row cuBLAS 0.1131)  inexact settings: 0
+L14.down_proj  B=4  cuda best 0.1137 ms (4, 32, 8)  triton 0.1399  4 x cuBLAS 0.4509  (1 row cuBLAS 0.1145)  inexact settings: 0
+L14.down_proj  B=5  cuda best 0.1204 ms (2, 128, 4)  triton 0.3066  5 x cuBLAS 0.5573  (1 row cuBLAS 0.1137)  inexact settings: 0
+L14.down_proj  B=6  cuda best 0.1225 ms (4, 32, 4)  triton 0.3056  6 x cuBLAS 0.6732  (1 row cuBLAS 0.1154)  inexact settings: 0
+L14.down_proj  B=7  cuda best 0.13 ms (4, 32, 8)  triton 0.3086  7 x cuBLAS 0.7846  (1 row cuBLAS 0.1125)  inexact settings: 0
+L14.down_proj  B=8  cuda best 0.133 ms (4, 32, 4)  triton 0.3060  8 x cuBLAS 0.8965  (1 row cuBLAS 0.1149)  inexact settings: 0
+lm_head        B=2  cuda best 2.4746 ms (2, 32, 8)  triton 3.7574  2 x cuBLAS 5.8353  (1 row cuBLAS 2.9137)  inexact settings: 0
+lm_head        B=3  cuda best 3.2339 ms (4, 32, 8)  triton 4.2287  3 x cuBLAS 9.3674  (1 row cuBLAS 3.1201)  inexact settings: 0
+lm_head        B=4  cuda best 3.6975 ms (2, 32, 8)  triton 4.5086  4 x cuBLAS 13.1123  (1 row cuBLAS 3.2776)  inexact settings: 0
+lm_head        B=5  cuda best 4.038 ms (4, 32, 2)  triton 5.3151  5 x cuBLAS 17.2436  (1 row cuBLAS 3.4593)  inexact settings: 0
+lm_head        B=6  cuda best 4.3267 ms (8, 32, 2)  triton 5.4279  6 x cuBLAS 20.6996  (1 row cuBLAS 3.4480)  inexact settings: 0
+lm_head        B=7  cuda best 4.6149 ms (8, 32, 2)  triton 5.7348  7 x cuBLAS 25.4805  (1 row cuBLAS 3.7413)  inexact settings: 0
+lm_head        B=8  cuda best 5.0889 ms (8, 128, 8)  triton 6.1054  8 x cuBLAS 31.7543  (1 row cuBLAS 3.9676)  inexact settings: 0
+second check, mismatching outputs: none
+wrote results/gemv_cuda_tune.json and /content/dotc/dotc/gemv_cuda_tune.json (35 entries) in 282.0 s
+whole batched decode B=2: (True, 'ok')
+whole batched decode B=4: (True, 'ok')
+whole batched decode B=8: (True, 'ok')
+executor build: {'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.81, 3: 25.7, 4: 31.94, 5: 38.46, 6: 46.91, 7: 53.69, 8: 61.13}, 'bdecode_single_ms': 17.78, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 12.2}
