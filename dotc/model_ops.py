@@ -331,7 +331,7 @@ class RealExecutor:
         self._bdec_table = {int(k): float(v) for k, v in self.graph_status.get("bdecode_ms", {}).items()}
         self._bdec_scale = _PRIOR["bdecode_scale"]
         self.alpha = 0.2
-        self.timing_log = []    # (kind, tokens, ctx, ms) for calibration and the report
+        self.timing_log = []    # (kind, tokens, ctx, ms, end time ms) for calibration and the report
 
     # -- clock and estimates
     def now(self) -> float:
@@ -422,7 +422,7 @@ class RealExecutor:
         elif n == 128:
             self._chunk_ema += self.alpha * (ms - self._chunk_ema)
             _PRIOR["chunk"] = self._chunk_ema
-        self.timing_log.append((kind, n, ctx, round(ms, 3)))
+        self.timing_log.append((kind, n, ctx, round(ms, 3), round(self.now(), 3)))
 
     def issue_token(self, tok):
         """Start copying a [1,1] device token to the host without waiting; resolve() returns it as an int."""
