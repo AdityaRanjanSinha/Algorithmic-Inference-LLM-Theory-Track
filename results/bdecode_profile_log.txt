@@ -1,0 +1,29 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+build: {'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.76, 3: 23.93, 4: 26.73, 5: 31.18, 6: 34.09, 7: 36.49, 8: 39.12}, 'bdecode_single_ms': 17.67, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 20.4}
+/usr/local/lib/python3.13/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+USDT:2026-12-22 10:23:03 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:03 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+B=2 staged   exact (True, 'ok')  wall  20.88 ms  cpu launch   9.20 ms  gpu kernels  18.91 ms
+USDT:2026-12-22 10:23:03 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:03 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+B=2 round14  exact (True, 'ok')  wall  21.35 ms  cpu launch  15.00 ms  gpu kernels  19.29 ms
+   top GPU ops (staged, B=2): [('gemv_rows', 13.844), ('std::enable_if<!(false), void>::type internal::gemvx::kernel', 0.554), ('memcpy32_post', 0.484), ('void at::native::(anonymous namespace)::CatArrayBatchedCopy_', 0.317), ('void at::native::elementwise_kernel<128, 4, at::native::gpu_', 0.281), ('void at::native::elementwise_kernel<128, 2, at::native::gpu_', 0.253), ('_add_sq_kernel', 0.251), ('_rms_post_kernel', 0.238)]
+USDT:2026-12-22 10:23:06 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:07 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+B=4 staged   exact (True, 'ok')  wall  25.90 ms  cpu launch  21.83 ms  gpu kernels  25.66 ms
+USDT:2026-12-22 10:23:07 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:07 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+B=4 round14  exact (True, 'ok')  wall  39.10 ms  cpu launch  36.28 ms  gpu kernels  23.88 ms
+   top GPU ops (staged, B=4): [('gemv_rows', 14.835), ('std::enable_if<!(false), void>::type internal::gemvx::kernel', 1.198), ('Memcpy DtoD (Device -> Device)', 1.17), ('void at::native::(anonymous namespace)::CatArrayBatchedCopy_', 0.745), ('void at::native::elementwise_kernel<128, 2, at::native::gpu_', 0.632), ('_add_sq_kernel', 0.617), ('_rms_post_kernel', 0.56), ('void at::native::vectorized_elementwise_kernel<4, at::native', 0.53)]
+USDT:2026-12-22 10:23:16 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:16 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+B=8 staged   exact (True, 'ok')  wall  47.22 ms  cpu launch  42.70 ms  gpu kernels  36.48 ms
+USDT:2026-12-22 10:23:17 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:17 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+B=8 round14  exact (True, 'ok')  wall  76.60 ms  cpu launch  72.17 ms  gpu kernels  36.79 ms
+   top GPU ops (staged, B=8): [('gemv_rows', 18.052), ('std::enable_if<!(false), void>::type internal::gemvx::kernel', 2.414), ('Memcpy DtoD (Device -> Device)', 2.025), ('void at::native::(anonymous namespace)::CatArrayBatchedCopy_', 1.309), ('void at::native::elementwise_kernel<128, 2, at::native::gpu_', 1.117), ('_add_sq_kernel', 1.052), ('_rms_post_kernel', 0.976), ('void at::native::vectorized_elementwise_kernel<4, at::native', 0.919)]
+USDT:2026-12-22 10:23:18 1481:1481 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 10:23:18 1481:1481 ActivityProfilerController.cpp:455] profiler_stop
+single decode: wall 18.43 ms  cpu launch 18.46 ms  gpu kernels 17.38 ms
+wrote results/bdecode_profile.json

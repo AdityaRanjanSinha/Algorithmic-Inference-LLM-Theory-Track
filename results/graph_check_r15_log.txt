@@ -1,0 +1,18 @@
+graph build + self-check: 73.8 s -> {'decode': True, 'chunk': True, 'fused': True, 'fused_note': 'ok', 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 4869, 'partial_budget_mib': 4800, 'partial_build_s': 38.9, 'shadow': True, 'shadow_note': 'ok', 'shadow_budget_mib': 2786, 'multi': False, 'multi_note': 'exact but no faster (6 chunks: 165.24 ms vs 6 x 26.32)', 'multi_slice': ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'down_proj'], 'calibration_ms': {'decode': 18.95, 'chunk': 32.48, 'chunk_nf': 26.32, 'multi_per_chunk': 22.7, 'multi_base': 29.06, 'multi_2': 74.45, 'multi_6': 165.24}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.56, 3: 24.92, 4: 31.53, 5: 37.81, 6: 44.43, 7: 66.01, 8: 39.2}, 'bdecode_single_ms': 17.88, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 19.2, 'captured': True, 'enabled': True}
+plain transformers   decode  35.64 ms   128-token chunk  35.20 ms
+piecewise graphs     decode  17.32 ms   128-token chunk  31.00 ms   chunk inside a prompt (output head skipped)  29.56 ms
+merged kernels ON : decode  20.30 ms   chunk  28.95 ms   inner chunk  27.23 ms
+merged kernels OFF: decode  21.77 ms   chunk  31.13 ms   inner chunk  30.11 ms   (same graphs, alternating, context ~520-580)
+decode attention shadow, decode time by context: ~128: ON  17.48 / OFF  18.37 ms;  ~512: ON  18.23 / OFF  20.36 ms;  ~1024: ON  19.21 / OFF  23.01 ms
+shadow counters: {'created': 58, 'grown': 1, 'refused': 0}, live now 0 MiB
+multi-chunk prefill not in use: exact but no faster (6 chunks: 165.24 ms vs 6 x 26.32)
+batched decode: 2 streams: one by one 35.4 ms, one pass 21.5 ms (1.65x);  4 streams: one by one 70.4 ms, one pass 28.6 ms (2.46x);  8 streams: one by one 141.1 ms, one pass 44.4 ms (3.18x)
+batched decode build: {'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.56, 3: 24.92, 4: 31.53, 5: 37.81, 6: 44.43, 7: 66.01, 8: 39.2}, 'bdecode_single_ms': 17.88, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 19.2}
+wrote public-inputs.json
+b0: exact
+b1: exact
+b2: exact
+b3: exact
+b4: exact
+b5: exact
+ALL EXACT

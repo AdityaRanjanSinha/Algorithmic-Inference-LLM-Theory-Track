@@ -1,0 +1,417 @@
+{
+ "2": {
+  "staged": {
+   "exact": [
+    true,
+    "ok"
+   ],
+   "wall_ms": 20.88,
+   "cpu_launch_ms": 9.2,
+   "gpu_kernels_ms": 18.91,
+   "top": [
+    [
+     "gemv_rows",
+     13.844
+    ],
+    [
+     "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+     0.554
+    ],
+    [
+     "memcpy32_post",
+     0.484
+    ],
+    [
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+     0.317
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.281
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.253
+    ],
+    [
+     "_add_sq_kernel",
+     0.251
+    ],
+    [
+     "_rms_post_kernel",
+     0.238
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.218
+    ],
+    [
+     "void (anonymous namespace)::softmax_warp_forward<float, floa",
+     0.159
+    ],
+    [
+     "_rope_kernel",
+     0.106
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.093
+    ]
+   ]
+  },
+  "round14": {
+   "exact": [
+    true,
+    "ok"
+   ],
+   "wall_ms": 21.35,
+   "cpu_launch_ms": 15.0,
+   "gpu_kernels_ms": 19.29,
+   "top": [
+    [
+     "gemv_rows",
+     13.903
+    ],
+    [
+     "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+     0.557
+    ],
+    [
+     "memcpy32_post",
+     0.505
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.469
+    ],
+    [
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+     0.336
+    ],
+    [
+     "_add_sq_kernel",
+     0.267
+    ],
+    [
+     "_rms_post_kernel",
+     0.248
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.231
+    ],
+    [
+     "void (anonymous namespace)::softmax_warp_forward<float, floa",
+     0.171
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.169
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.113
+    ],
+    [
+     "_rope_kernel",
+     0.112
+    ]
+   ]
+  }
+ },
+ "4": {
+  "staged": {
+   "exact": [
+    true,
+    "ok"
+   ],
+   "wall_ms": 25.9,
+   "cpu_launch_ms": 21.83,
+   "gpu_kernels_ms": 25.66,
+   "top": [
+    [
+     "gemv_rows",
+     14.835
+    ],
+    [
+     "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+     1.198
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     1.17
+    ],
+    [
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+     0.745
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.632
+    ],
+    [
+     "_add_sq_kernel",
+     0.617
+    ],
+    [
+     "_rms_post_kernel",
+     0.56
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.53
+    ],
+    [
+     "void (anonymous namespace)::softmax_warp_forward<float, floa",
+     0.414
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.347
+    ],
+    [
+     "_rope_kernel",
+     0.131
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.117
+    ]
+   ]
+  },
+  "round14": {
+   "exact": [
+    true,
+    "ok"
+   ],
+   "wall_ms": 39.1,
+   "cpu_launch_ms": 36.28,
+   "gpu_kernels_ms": 23.88,
+   "top": [
+    [
+     "gemv_rows",
+     14.32
+    ],
+    [
+     "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+     1.106
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     0.932
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.825
+    ],
+    [
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+     0.61
+    ],
+    [
+     "_add_sq_kernel",
+     0.495
+    ],
+    [
+     "_rms_post_kernel",
+     0.451
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.421
+    ],
+    [
+     "void (anonymous namespace)::softmax_warp_forward<float, floa",
+     0.31
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.303
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.203
+    ],
+    [
+     "_rope_kernel",
+     0.105
+    ]
+   ]
+  }
+ },
+ "8": {
+  "staged": {
+   "exact": [
+    true,
+    "ok"
+   ],
+   "wall_ms": 47.22,
+   "cpu_launch_ms": 42.7,
+   "gpu_kernels_ms": 36.48,
+   "top": [
+    [
+     "gemv_rows",
+     18.052
+    ],
+    [
+     "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+     2.414
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     2.025
+    ],
+    [
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+     1.309
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     1.117
+    ],
+    [
+     "_add_sq_kernel",
+     1.052
+    ],
+    [
+     "_rms_post_kernel",
+     0.976
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.919
+    ],
+    [
+     "void (anonymous namespace)::softmax_warp_forward<float, floa",
+     0.692
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     0.297
+    ],
+    [
+     "_rope_kernel",
+     0.118
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.101
+    ]
+   ]
+  },
+  "round14": {
+   "exact": [
+    true,
+    "ok"
+   ],
+   "wall_ms": 76.6,
+   "cpu_launch_ms": 72.17,
+   "gpu_kernels_ms": 36.79,
+   "top": [
+    [
+     "gemv_rows",
+     17.604
+    ],
+    [
+     "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+     2.285
+    ],
+    [
+     "Memcpy DtoD (Device -> Device)",
+     1.904
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+     1.672
+    ],
+    [
+     "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+     1.244
+    ],
+    [
+     "_add_sq_kernel",
+     0.997
+    ],
+    [
+     "_rms_post_kernel",
+     0.911
+    ],
+    [
+     "void at::native::vectorized_elementwise_kernel<4, at::native",
+     0.867
+    ],
+    [
+     "void at::native::unrolled_elementwise_kernel<at::native::dir",
+     0.654
+    ],
+    [
+     "void (anonymous namespace)::softmax_warp_forward<float, floa",
+     0.634
+    ],
+    [
+     "void at::native::elementwise_kernel<128, 2, at::native::gpu_",
+     0.419
+    ],
+    [
+     "_rope_kernel",
+     0.11
+    ]
+   ]
+  }
+ },
+ "single": {
+  "wall_ms": 18.43,
+  "cpu_launch_ms": 18.46,
+  "gpu_kernels_ms": 17.38,
+  "top": [
+   [
+    "void gemv2T_kernel_val<int, int, __half, __half, __half, flo",
+    7.37
+   ],
+   [
+    "std::enable_if<true, void>::type internal::gemvx::kernel<int",
+    2.281
+   ],
+   [
+    "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+    0.383
+   ],
+   [
+    "void at::native::elementwise_kernel<128, 4, at::native::gpu_",
+    0.358
+   ],
+   [
+    "void at::native::(anonymous namespace)::CatArrayBatchedCopy_",
+    0.252
+   ],
+   [
+    "_add_sq_kernel",
+    0.178
+   ],
+   [
+    "_rms_post_kernel",
+    0.17
+   ],
+   [
+    "void at::native::vectorized_elementwise_kernel<4, at::native",
+    0.163
+   ],
+   [
+    "_rope_kernel",
+    0.159
+   ],
+   [
+    "_silu_mul_kernel",
+    0.138
+   ],
+   [
+    "void (anonymous namespace)::softmax_warp_forward<float, floa",
+    0.135
+   ],
+   [
+    "void at::native::unrolled_elementwise_kernel<at::native::dir",
+    0.13
+   ]
+  ]
+ }
+}

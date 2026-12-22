@@ -166,7 +166,7 @@ def calibrate(model, device, seg1, seg128, mf=None, reps=3):
 
 
 @torch.inference_mode()
-def time_bdecode(model, device, seg1, bds, sizes=(2, 3, 4, 5, 6, 7, 8), reps=3):
+def time_bdecode(model, device, seg1, bds, sizes=(2, 3, 4, 5, 6, 7, 8), reps=5):
     """Build-time timing of batched decode passes (scratch caches of random tokens, released afterwards):
     ({B: ms of one B-stream pass}, ms of one single-stream decode), contexts of ~200 tokens."""
     import statistics
@@ -197,6 +197,12 @@ def time_bdecode(model, device, seg1, bds, sizes=(2, 3, 4, 5, 6, 7, 8), reps=3):
                 continue
             bds[B].run(caches[:B], toks[:B])
             t[B] = statistics.median(timed(lambda B=B: bds[B].run(caches[:B], toks[:B])) for _ in range(reps))
+        # a pass of fewer streams does less work than a larger one, so a slower small size is timing noise
+        # (one T4 build measured 7 streams at 66 ms next to 8 streams at 39): take the larger size's time then
+        for B in sorted(t, reverse=True):
+            bigger = [t[b] for b in t if b > B]
+            if bigger:
+                t[B] = min(t[B], min(bigger))
         return t, single
     finally:
         for c in caches:

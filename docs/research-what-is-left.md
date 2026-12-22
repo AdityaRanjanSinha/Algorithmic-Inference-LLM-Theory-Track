@@ -481,3 +481,18 @@ at the CPU (launch overhead), not the GPU.
 - `tools/profile_bdecode.py` (Colab step 20) measures, for 2/4/8 streams, staged vs round 14: wall time, CPU launch
   time and summed GPU kernel time, so we see whether the pass waits on the CPU.
 - Simulator on the rehearsal seeds 100-109 with the round-14 pass table: Pressure 19.22 -> 20.00, Burst 19.43 (same).
+
+## Round 15 on the T4 (22 Dec, `results/bdecode_profile*`, `graph_check_r15_log.txt`, `random_r15_t4*`, Colab step 20)
+
+- Profile (wall / CPU launch / GPU kernels, ms): 2 streams staged 20.9 / 9.2 / 18.9 vs round 14 21.4 / 15.0 / 19.3;
+  4 streams 25.9 / 21.8 / 25.7 vs 39.1 / 36.3 / 23.9; 8 streams 47.2 / 42.7 / 36.5 vs 76.6 / 72.2 / 36.8. Single
+  decode 18.4 / 18.5 / 17.4. So round 14's pass was waiting on the CPU (launch time ~ wall), and staging the
+  elementwise steps in the graphs took 13 ms off at 4 streams and 29 ms at 8. At 8 streams the CPU is still the
+  limit (42.7 vs 36.5 ms of GPU work). Largest GPU items at 8 streams: the multi-row kernel 18.1 ms, cuBLAS's
+  attention products 2.4, copies 2.0, cache appends (cat) 1.3. All exact.
+- Graph check: one pass 2 streams 21.5 ms (1.65x vs one by one), 4 streams 28.6 (2.46x), 8 streams 44.4 (3.18x).
+  Build tables vary between builds (one had 7 streams at 66 ms next to 8 at 39): build timing now uses 5 runs and
+  never lets a smaller pass cost more than a larger one.
+- Random rehearsal on the T4 (seeds 100-109, 3 runs each, all exact): 39.83/40 (Burst 19.83, Pressure 20.00, all
+  10 Pressure traces at full marks). Before batched decoding on the same seeds: 39.62 (round 9) / 39.50 raw (round
+  10). Only seed 104 burst (a single 59-token request, 1.83x) is short of full marks.
