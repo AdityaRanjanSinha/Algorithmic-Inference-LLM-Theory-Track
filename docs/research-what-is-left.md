@@ -588,3 +588,19 @@ tile configurations, partial row tiles, uneven slices and every bias placement (
 64 x 64 warp tiles spill a few registers (64-100 bytes); kept as candidates. `tools/tune_tc_prefill.py` (Colab
 step 23): exactness per configuration and row count, best configuration per shape -> `dotc/tc_prefill_tune.json`,
 and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by chunk vs ours (k, v on cuBLAS).
+
+## Round 18 on the T4 (22 Dec, `results/tc_prefill_tune*`, Colab step 23): exact, but the speed ceiling is low
+
+- All 11 tile configurations of `dotc/tc_prefill.py` are bit-exact for q, o, gate, up, down and the head at 128-768
+  rows against cuBLAS chunk by chunk (real and random inputs). So the order of cuBLAS's 128-row products is fully
+  known and reproducible for any number of rows (k/v excepted).
+- Speed, one layer's seven products in a CUDA graph (ms): 1 chunk cuBLAS 0.874 / ours 1.288; 4 chunks 3.228 /
+  4.622; 6 chunks 4.691 / 6.414 (ours 0.73x). Per call our kernel reaches about half of cuBLAS's large-row speed
+  (gate at 768 rows: 1.82 vs 0.88 ms).
+- The ceiling matters more than our kernel: inside a CUDA graph cuBLAS chunk by chunk is already efficient. Even
+  cuBLAS itself over all 6 chunks at once (not exact) takes 3.872 vs 4.691 ms: only 1.21x. At 28 layers that is at
+  most ~4 ms saved per chunk of ~24 ms, and only with a kernel as good as cuBLAS's. The earlier hope (round 12:
+  33.5 ms vs 18.4 per 128 rows) came from timings outside CUDA graphs, which include launch gaps.
+- Decision: multi-chunk products are not built into the engine. A lone long prompt's first token is bound by
+  128-row products that are already as fast as cuBLAS runs them inside graphs, so B2/B4/B5/B11 are near their floor
+  under exactness. Kept as research result: the exact split-K order (report material), tools and tests.
