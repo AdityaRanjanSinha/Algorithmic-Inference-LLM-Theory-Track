@@ -26,7 +26,10 @@ s1, s128 = (SegmentedForward(model, n, "cpu", False, fused=True) for n in (1, 12
 assert s1.fused and s128.fused
 res = self_check(model, "cpu", s1, s128)
 assert res == {"decode": True, "chunk": True}, res
-assert check_partial(model, "cpu", SegmentedForward(model, 37, "cpu", False, fused=True))
+assert check_partial(model, "cpu", SegmentedForward(model, 37, "cpu", False, fused=True))[0]
+s128.capture_first()                       # round 20: first chunk with attention inside the pass, merged kernels
+assert s128.first == "eager"
+assert self_check(model, "cpu", s1, s128, seed=1) == {"decode": True, "chunk": True}
 print("FUSED-OK")
 ''' % str(ROOT)
 

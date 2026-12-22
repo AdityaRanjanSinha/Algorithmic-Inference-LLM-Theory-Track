@@ -16,6 +16,7 @@ dtype and contiguity as a cache built by computing them, so later calls behave i
 from __future__ import annotations
 
 import time
+import time as _time
 
 import os
 
@@ -26,7 +27,8 @@ from . import bdecode as _bdecode
 from . import fused as _fused
 from . import multi as _multi
 from . import shadow as _shadow
-from .graphs import SegmentedForward, check_partial, check_prefill_shadow, check_shadow, self_check
+from .graphs import (SegmentedForward, check_head_rows, check_partial, check_prefill_shadow, check_shadow,
+                     self_check)
 
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
@@ -41,6 +43,7 @@ def get_graphs(model, device, capture):
     _GRAPHS = model.__dict__.setdefault("_dotc_graphs", {})    # stored on the model object itself
     key = (str(device), bool(capture))
     if key not in _GRAPHS:
+        t_build, stage_s = _time.time(), {}           # seconds since the build started, after each stage
         # Merged elementwise kernels (dotc/fused.py) first, if Triton is there and every kernel matches eager
         # PyTorch bit for bit; then the whole-forward self-check. Any failure: the unmerged segments.
         fuse, fuse_note = False, "off"
@@ -49,12 +52,21 @@ def get_graphs(model, device, capture):
                 fuse, fuse_note = _fused.check_fused(model, device)
             except Exception as e:
                 fuse, fuse_note = False, "error: " + repr(e)[:200]
+        # Round 20: chunk lengths whose output head may run on the last 16 rows only (same bits on this GPU)
+        head_ok, head_note = set(), "off"
+        if capture and os.environ.get("DOTC_HEAD_ROWS", "1") != "0":
+            try:
+                head_ok = check_head_rows(model, device)
+                head_note = f"{len(head_ok)} of 64 lengths (65-128) pass"
+            except Exception as e:
+                head_note = "error: " + repr(e)[:200]
+        head = lambda n: HEAD_ROWS if n in head_ok else 0          # noqa: E731
         seg1 = seg128 = None
         status = {}
         for f in ([True, False] if fuse else [False]):
             try:
                 seg1 = SegmentedForward(model, 1, device, capture, fused=f)
-                seg128 = SegmentedForward(model, 128, device, capture, fused=f)
+                seg128 = SegmentedForward(model, 128, device, capture, fused=f, head_rows=head(128))
                 status = self_check(model, device, seg1, seg128)
             except Exception as e:                  # any failure: fall back to the plain forward
                 seg1 = seg128 = None
@@ -65,12 +77,26 @@ def get_graphs(model, device, capture):
                 fuse_note = f"whole-forward self-check failed with merged kernels: {status}"
                 seg1 = seg128 = None
                 torch.cuda.empty_cache()
+        status["head_rows"] = bool(seg128 is not None and seg128.head_rows)
+        status["head_rows_note"] = head_note
         status["fused"] = bool(seg1 is not None and seg1.fused)
         status["fused_note"] = fuse_note
-        partial = {}
-        if capture and status.get("decode") and status.get("chunk") and os.environ.get("DOTC_PARTIAL", "1") != "0":
-            partial, pstat = build_partial(model, device, seg1)
-            status.update(pstat)
+        stage_s["core"] = round(_time.time() - t_build, 1)
+        status["first_graph"], status["first_graph_note"] = False, "off"
+        if seg128 is not None and status.get("chunk") and os.environ.get("DOTC_FIRST_GRAPH", "1") != "0":
+            # Round 20: a request's first chunk (empty cache) as one graph, attention included (graphs.py
+            # capture_first), kept only if the whole self-check passes again with it.
+            try:
+                seg128.capture_first()
+                again = self_check(model, device, None, seg128, seed=1)
+                ok = bool(again.get("chunk"))
+                note = "ok" if ok else f"self-check failed: {again}"
+            except Exception as e:
+                ok, note = False, "error: " + repr(e)[:200]
+            if not ok:
+                seg128.drop_first()
+            status["first_graph"], status["first_graph_note"] = ok and seg128.first == "graph", note
+        stage_s["first"] = round(_time.time() - t_build, 1)
         status["shadow"], status["shadow_note"] = False, "off"
         if capture and status.get("decode") and _shadow.enabled():
             # Decode attention on a per-request float32 shadow of the cache (dotc/shadow.py), only if a
@@ -82,18 +108,7 @@ def get_graphs(model, device, capture):
                 ok, note = False, "error: " + repr(e)[:200]
             seg1.shadow = bool(ok)
             status["shadow"], status["shadow_note"] = bool(ok), note
-            status["shadow_budget_mib"] = round(_shadow._BUDGET["bytes"] / 2 ** 20)
-        status["prefill_shadow"], status["prefill_shadow_note"] = False, "off"
-        if status.get("shadow") and status.get("chunk") and os.environ.get("DOTC_PREFILL_SHADOW", "1") != "0":
-            # Prompt-chunk attention on the same shadow (round 19), only if bit-for-bit equal here too.
-            segs = {128: seg128, **partial}
-            try:
-                ok, note = check_prefill_shadow(model, device, segs, seg1)
-            except Exception as e:
-                ok, note = False, "error: " + repr(e)[:200]
-            for sg in segs.values():
-                sg.prefill_shadow = bool(ok)
-            status["prefill_shadow"], status["prefill_shadow_note"] = bool(ok), note
+        stage_s["shadow"] = round(_time.time() - t_build, 1)
         mf = None
         status["multi"], status["multi_note"] = False, "off"
         if status.get("chunk") and _multi.enabled():
@@ -105,6 +120,7 @@ def get_graphs(model, device, capture):
                 # exact but not faster than six single chunks on this machine: keep the single path
                 status["multi"] = False
                 status["multi_note"] = f"exact but no faster (6 chunks: {cal['multi_6']} ms vs 6 x {cal['chunk_nf']})"
+        stage_s["calibrate"] = round(_time.time() - t_build, 1)
         bdecs = {}
         status["bdecode"], status["bdecode_note"] = False, "off"
         if status.get("decode") and _bdecode.enabled():
@@ -119,6 +135,30 @@ def get_graphs(model, device, capture):
                 lo, hi = min(ms), max(ms)
                 per = max(0.5, (ms[hi] - ms[lo]) / max(1, hi - lo))
                 _PRIOR["bdecode_per"], _PRIOR["bdecode_base"] = per, max(0.0, ms[lo] - lo * per)
+        stage_s["bdecode"] = round(_time.time() - t_build, 1)
+        # Partial-chunk graphs last, inside what is left of the start-up time budget (the judge allows 120 s
+        # for engine initialisation; lengths not built in time simply use the plain forward, still exact).
+        partial = {}
+        if capture and status.get("decode") and status.get("chunk") and os.environ.get("DOTC_PARTIAL", "1") != "0":
+            partial, pstat = build_partial(model, device, seg1, deadline=t_build + BUILD_DEADLINE_S, head=head)
+            status.update(pstat)
+        stage_s["partial"] = round(_time.time() - t_build, 1)
+        status["prefill_shadow"], status["prefill_shadow_note"] = False, "off"
+        if status.get("shadow") and status.get("chunk") and os.environ.get("DOTC_PREFILL_SHADOW", "1") != "0":
+            # Prompt-chunk attention on the same shadow (round 19), only if bit-for-bit equal here too.
+            segs = {128: seg128, **partial}
+            try:
+                ok, note = check_prefill_shadow(model, device, segs, seg1)
+            except Exception as e:
+                ok, note = False, "error: " + repr(e)[:200]
+            for sg in segs.values():
+                sg.prefill_shadow = bool(ok)
+            status["prefill_shadow"], status["prefill_shadow_note"] = bool(ok), note
+        if status.get("shadow"):
+            _shadow.set_budget(shadow_budget_mib(device) * 2 ** 20)     # what is free after all graphs
+            status["shadow_budget_mib"] = round(_shadow._BUDGET["bytes"] / 2 ** 20)
+        stage_s["prefill_shadow"] = round(_time.time() - t_build, 1)
+        status["build_s"] = stage_s
         _GRAPHS[key] = dict(seg1=seg1 if status.get("decode") else None,
                             seg128=seg128 if status.get("chunk") else None,
                             partial=partial, multi=mf if status["multi"] else None, bdecode=bdecs,
@@ -220,6 +260,8 @@ def time_bdecode(model, device, seg1, bds, sizes=(2, 3, 4, 5, 6, 7, 8), reps=5):
             _shadow.release(c)
 
 
+HEAD_ROWS = 16                     # output head rows kept where check_head_rows passes (round 20)
+BUILD_DEADLINE_S = float(os.environ.get("DOTC_BUILD_DEADLINE_S", "75"))   # stop adding partial graphs after this
 PARTIAL_MEM_BUDGET_MIB = 4800      # stop capturing beyond this much extra GPU memory (T4, 18 Dec: 127 lengths = 4869 MiB)
 RUNTIME_RESERVE_MIB = 1536         # always leave this much free for the timed replays (KV caches, plain-path fallbacks)
 
@@ -245,7 +287,7 @@ def shadow_budget_mib(device) -> float:
     return max(0.0, min(float(SHADOW_MAX_MIB), free / 2 ** 20 - RUNTIME_RESERVE_MIB))
 
 
-def build_partial(model, device, seg1, lengths=range(1, 128)):
+def build_partial(model, device, seg1, lengths=range(1, 128), deadline=None, head=lambda n: 0):
     """Graphs for the shorter last prefill chunk of a prompt (1..127 tokens), all sharing one memory pool.
     Each length is kept only if check_partial finds it bit-for-bit equal to the plain forward; any failure,
     or running past the memory budget, leaves the remaining lengths on the plain forward."""
@@ -254,12 +296,15 @@ def build_partial(model, device, seg1, lengths=range(1, 128)):
     m0 = torch.cuda.memory_allocated() if str(device).startswith("cuda") else 0
     budget = partial_budget_mib(device)
     pool = torch.cuda.graph_pool_handle() if str(device).startswith("cuda") else None
+    base = None
     for n in lengths:
-        if budget <= 0:
+        if budget <= 0 or (deadline is not None and _t.time() > deadline):
             break
         try:
-            seg = seg1 if n == 1 else SegmentedForward(model, n, device, True, pool=pool, fused=seg1.fused)
-            if check_partial(model, device, seg):
+            seg = seg1 if n == 1 else SegmentedForward(model, n, device, True, pool=pool, fused=seg1.fused,
+                                                       warm=1, head_rows=head(n))
+            ok, base = check_partial(model, device, seg, base=base)
+            if ok:
                 partial[n] = seg
             else:
                 failed.append(n)
@@ -425,7 +470,11 @@ class RealExecutor:
             _PRIOR["multi_per_chunk"] = self._multi_per
         elif kind == "bdecode":
             if self._bdec_table:
-                self._bdec_scale += self.alpha * (ms / max(1e-3, self._pass_ms(n) / self._bdec_scale) - self._bdec_scale)
+                # one pass's ratio to the build-time table, clamped (round 20): a single slow pass (e.g. a stream's
+                # first decode building its shadow, 33 vs 21 ms on strict P4) must not move the estimate much,
+                # since the estimate carries over to later engines in the same worker
+                ratio = min(1.25, max(0.8, ms / max(1e-3, self._pass_ms(n) / self._bdec_scale)))
+                self._bdec_scale += self.alpha * (ratio - self._bdec_scale)
                 _PRIOR["bdecode_scale"] = self._bdec_scale
             else:
                 self._bdec_per += self.alpha * ((ms - self._bdec_base) / n - self._bdec_per)

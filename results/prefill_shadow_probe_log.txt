@@ -1,0 +1,8 @@
+build 79 s; shadow True (ok), prefill shadow False (logits differ at context 130, chunk at 128), partial lengths 127
+prefill shadow is off after the start-up check, so no timing
+first chunk (fresh cache): wall 29.88 ms, GPU kernels 36.58 ms
+   GPU: turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn 8.78 ms x54; turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn 6.04 ms x54; aten::scaled_dot_product_attention 3.23 ms x28; aten::_scaled_dot_product_attention_math 3.23 ms x28; aten::matmul 1.51 ms x56; aten::bmm 1.51 ms x56; turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn 1.22 ms x28; aten::copy_ 0.82 ms x312
+   CPU: cudaLaunchKernel 5.04 ms x701; Unrecognized 2.17 ms x1; cudaGraphLaunch 1.86 ms x28; aten::copy_ 1.86 ms x312; aten::bmm 1.58 ms x56; aten::empty 1.28 ms x281; aten::empty_strided 1.18 ms x199; aten::_scaled_dot_product_attention_math 1.06 ms x28
+second chunk (context 256): wall 26.33 ms, GPU kernels 25.59 ms
+   GPU: turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn 8.84 ms x54; turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn 6.21 ms x54; turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn 1.28 ms x28; aten::scaled_dot_product_attention 0.96 ms x28; aten::_scaled_dot_product_efficient_attention 0.77 ms x28; aten::_efficient_attention_forward 0.77 ms x28; fmha_cutlassF_f16_aligned_32x128_rf_sm75(PyTorchMemEffAttention::Atten 0.77 ms x28; turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn 0.73 ms x56
+   CPU: cudaDeviceSynchronize 9.70 ms x3; Unrecognized 2.37 ms x1; cudaGraphLaunch 1.89 ms x28; cudaLaunchKernel 1.74 ms x232; cudaMemcpyAsync 1.14 ms x32; aten::empty 1.11 ms x257; aten::copy_ 0.80 ms x88; aten::cat 0.73 ms x56

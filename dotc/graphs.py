@@ -40,7 +40,8 @@ from dotc import shadow as _shadow
 class SegmentedForward:
     """One Qwen2 forward for a single request and a fixed number of new tokens n (1 for decode, 128 for a chunk)."""
 
-    def __init__(self, model, n: int, device: str, capture: bool, pool=None, capture_stream=None, fused=False):
+    def __init__(self, model, n: int, device: str, capture: bool, pool=None, capture_stream=None, fused=False,
+                 warm: int = 2, head_rows: int = 0):
         self.model = model
         self.n = n
         self.device = device
@@ -71,9 +72,11 @@ class SegmentedForward:
         # on a per-request float32 copy of the cache that grows by one row per token (dotc/shadow.py) instead
         # of PyTorch re-converting the whole cache every step. Same numbers, same calls.
         self.shadow = False
-        # prefill_shadow=True (prompt chunks, round 19, set by model_ops after check_prefill_shadow passes): the
-        # chunk's attention runs on the same per-request shadow, which then already holds the prompt when the
-        # request starts decoding
+        # prefill_shadow=True (round 20, set by model_ops after check_prefill_shadow passes): every prompt chunk
+        # also adds its rows to the request's decode shadow, so the first decode finds it ready (no catch-up over
+        # the whole prompt inside a decode pass). The chunk's own attention is untouched. (Round 19 ran the
+        # chunk's attention on the shadow too: the start-up check failed on the T4, because chunks after the
+        # first get a mask and PyTorch then uses its memory-efficient kernel, not the math path; dropped.)
         self.prefill_shadow = False
         self._sh = None
         self.heads, self.hd = heads, hd
@@ -85,6 +88,19 @@ class SegmentedForward:
         # Graphs captured on the same stream share cuBLAS's per-stream workspace, so they must never run at the
         # same time. Only the two-stream probe (tools/probe_concurrency.py) passes its own capture stream.
         self.capture_stream = capture_stream
+        self.warm = warm          # eager warm-up passes before capture (partial lengths: 1, kernels are warm)
+        # head_rows=R > 0 (round 20, only where check_head_rows passed): the output head runs on the last R rows
+        # only. The token needs only the last row; on the T4 cuBLAS computes the head for 2-16 rows and for
+        # 65-128 rows in the same single chain of products, so those rows get the same bits (checked at start-up
+        # on this GPU). logits then has R rows: the last R of what the plain forward returns.
+        self.head_rows = head_rows if 0 < head_rows < n else 0
+        # First-chunk path (round 20, capture_first): with an empty cache the attention reads only this chunk's
+        # own k and v, which have a fixed size, so the whole forward incl. attention is one CUDA graph.
+        self.first = None         # None: off; "graph": captured body graph; "eager": same steps, no capture
+        self._fkv = [None] * self.L
+        self._first_graph = None
+        self._first_h = None
+        self._mask_like = torch.zeros(1, n, 1, dtype=dtype, device=device)    # shape/dtype/device for the mask
         if self.capture:
             self._capture()
 
@@ -163,22 +179,97 @@ class SegmentedForward:
                 hidden, self.h[self.L] = self._norm(self.core.norm, mlp_out, residual)
             else:
                 hidden = self.core.norm(self.h[self.L])
-            self.logits = self.model.lm_head(hidden[:, slice(0, None), :])   # logits_to_keep=0, as the default
+            rows = slice(-self.head_rows, None) if self.head_rows else slice(0, None)   # default: logits_to_keep=0
+            self.logits = self.model.lm_head(hidden[:, rows, :])
             self.tok = self.logits[:, -1, :].argmax(dim=-1, keepdim=True)
 
     def _attention(self, i, cache, mask):
         layer = self.layers[i]
         attn = layer.self_attn
         k, v = cache.update(self.k[i], self.v[i], attn.layer_idx)
-        if self._sh is not None:
-            if self.n == 1:
-                _shadow.attend(self._sh, i, self.q[i], k, v, self.attn_out[i], self.sf, self.groups)
-            else:
-                _shadow.attend_prefill(self._sh, i, self.q[i], k, v, mask, self.attn_out[i], self.sf, self.groups)
+        if self._sh is not None and self.n == 1:
+            _shadow.attend(self._sh, i, self.q[i], k, v, self.attn_out[i], self.sf, self.groups)
             return
         out, _ = self.attn_fn(attn, self.q[i], k, v, mask, dropout=0.0, scaling=attn.scaling,
                               sliding_window=attn.sliding_window, position_ids=self.pos, use_cache=True)
         self.attn_out[i].copy_(out)
+        if self._sh is not None:                 # prompt chunk: add its rows to the decode shadow
+            _shadow.fill(self._sh, i, k, v, self.n, self.sf, self.groups)
+
+    def _first_attention(self, i):
+        """Attention of layer i when the cache was empty before this chunk. DynamicLayer.update would return
+        torch.cat([empty, k]): this chunk's k and v laid out contiguously. The same cat runs here, so attention
+        gets the same tensors as on the eager path (create_causal_mask gives no mask then, so transformers takes
+        PyTorch's is_causal path with enable_gqa), and the k and v made here go into the cache after the pass."""
+        attn = self.layers[i].self_attn
+        k = torch.cat([self._empty, self.k[i]], dim=-2)
+        v = torch.cat([self._empty, self.v[i]], dim=-2)
+        out, _ = self.attn_fn(attn, self.q[i], k, v, None, dropout=0.0, scaling=attn.scaling,
+                              sliding_window=attn.sliding_window, position_ids=self.pos, use_cache=True)
+        self.attn_out[i].copy_(out)
+        self._fkv[i] = (k, v)
+
+    def _first_body(self):
+        for s in range(self.L):
+            self._segment(s)
+            self._first_attention(s)
+
+    def _refs(self):
+        return (list(self.q), list(self.k), list(self.v), list(self.h), getattr(self, "embeds", None),
+                getattr(self, "cos", None), getattr(self, "sin", None), self._pending)
+
+    def _set_refs(self, r):
+        self.q, self.k, self.v, self.h = list(r[0]), list(r[1]), list(r[2]), list(r[3])
+        self.embeds, self.cos, self.sin, self._pending = r[4], r[5], r[6], r[7]
+
+    @torch.inference_mode()
+    def capture_first(self):
+        """Record the first-chunk path: segments 0..L-1 with each layer's attention inside, as ONE graph (the
+        last segment, final norm + head, stays the existing graph). The body writes its own tensors, so the
+        segment graphs' tensors are saved and put back afterwards; the body's last hidden state is copied into
+        the segment version before the last segment runs (the same copy finish() does for a stashed chunk)."""
+        dtype = next(self.model.parameters()).dtype
+        self._empty = torch.tensor([], dtype=dtype, device=self.device)
+        if not self.capture:
+            self.first = "eager"
+            return
+        keep = self._refs()
+        try:
+            side = torch.cuda.Stream()
+            side.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(side):
+                for _ in range(2):
+                    self._first_body()
+            torch.cuda.current_stream().wait_stream(side)
+            torch.cuda.synchronize()
+            g = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(g, pool=self.pool, stream=self.capture_stream):
+                self._first_body()
+            torch.cuda.synchronize()
+            self._first_graph, self._first_h, self.first = g, self.h[self.L - 1], "graph"
+        finally:
+            self._set_refs(keep)
+
+    def drop_first(self):
+        self.first, self._first_graph, self._first_h, self._fkv = None, None, None, [None] * self.L
+
+    def _run_first(self, cache, logits):
+        if self.first == "graph":
+            self._first_graph.replay()
+            h = self._first_h
+        else:
+            self._first_body()
+            h = self.h[self.L - 1]
+        for i in range(self.L):
+            k, v = cache.update(self._fkv[i][0], self._fkv[i][1], self.layers[i].self_attn.layer_idx)
+            if self._sh is not None:
+                _shadow.fill(self._sh, i, k, v, self.n, self.sf, self.groups)
+        if not logits:
+            return None, (h.clone(), self.attn_out[self.L - 1].clone())
+        if self.first == "graph":
+            self.h[self.L - 1].copy_(h)
+        self._run_segment(self.L)
+        return self.tok, self.logits
 
     # ---------------------------------------------------------------- capture and run
     def _run_segment(self, s):
@@ -192,7 +283,7 @@ class SegmentedForward:
         side = torch.cuda.Stream()
         side.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(side):
-            for _ in range(2):                       # warm up kernels and allocator outside the graph
+            for _ in range(self.warm):               # warm up kernels and allocator outside the graph
                 for s in range(self.L + 1):
                     self._segment(s)
         torch.cuda.current_stream().wait_stream(side)
@@ -222,14 +313,18 @@ class SegmentedForward:
         else:
             self.ids.copy_(torch.tensor([ids], dtype=torch.long, device=self.device), non_blocking=True)
         torch.add(self.arange, start, out=self.pos[0])
+        self._sh = None
+        if self.prefill_shadow and self.n > 1:
+            self._sh = _shadow.get(cache, self.L, self.heads, self.hd, start + self.n, self.device)
+        if self.first is not None and start == 0 and cache.get_seq_length() == 0:
+            if create_causal_mask(config=self.cfg, inputs_embeds=self._mask_like, attention_mask=None,
+                                  past_key_values=cache, position_ids=self.pos) is None:
+                return self._run_first(cache, logits)
         self._run_segment(0)
         mask = create_causal_mask(config=self.cfg, inputs_embeds=self.embeds, attention_mask=None,
                                   past_key_values=cache, position_ids=self.pos)
-        self._sh = None
         if self.shadow and self.n == 1 and mask is None:
             self._sh = _shadow.get(cache, self.L, self.heads, self.hd, start + 1, self.device)
-        elif self.prefill_shadow and self.n > 1:
-            self._sh = _shadow.get(cache, self.L, self.heads, self.hd, start + self.n, self.device)
         for i in range(self.L - 1):
             self._attention(i, cache, mask)
             self._run_segment(i + 1)
@@ -250,6 +345,29 @@ class SegmentedForward:
         self.attn_out[self.L - 1].copy_(a)
         self._run_segment(self.L)
         return self.tok, self.logits
+
+
+def same_logits(mine, ref) -> bool:
+    """mine equals ref bit for bit, where mine may hold only the last rows (head_rows)."""
+    return mine.shape[1] <= ref.shape[1] and torch.equal(mine, ref[:, ref.shape[1] - mine.shape[1]:])
+
+
+@torch.inference_mode()
+def check_head_rows(model, device, rows: int = 16, lengths=range(65, 129), seed=0):
+    """Round 20: for which chunk lengths n does the output head on the last `rows` rows give the same bits as
+    the head on all n rows (what the plain forward computes)? Real hidden states (the final norm's output for a
+    random prompt), each length's rows laid out as in the graph. Returns the set of lengths that pass."""
+    vocab = model.config.vocab_size
+    g = torch.Generator().manual_seed(seed + 23)
+    n_max = max(lengths)
+    ids = torch.randint(1, vocab, (1, n_max), generator=g).to(device)
+    h = model.model(input_ids=ids, use_cache=False).last_hidden_state
+    ok = set()
+    for n in lengths:
+        x = h[:, :n, :].clone()
+        if n <= rows or torch.equal(model.lm_head(x[:, -rows:, :]), model.lm_head(x)[:, -rows:, :]):
+            ok.add(n)
+    return ok
 
 
 @torch.inference_mode()
@@ -274,7 +392,7 @@ def self_check(model, device, seg1: SegmentedForward | None, seg128: SegmentedFo
                     _, logits = seg128.finish(stash)
                 else:
                     _, logits = seg128.run(mine, x, s)
-                if not torch.equal(logits, out.logits):
+                if not same_logits(logits, out.logits):
                     result["chunk"] = False
             else:
                 mine = model(input_ids=x, past_key_values=mine, use_cache=True).past_key_values
@@ -298,31 +416,33 @@ def self_check(model, device, seg1: SegmentedForward | None, seg128: SegmentedFo
 
 
 @torch.inference_mode()
-def check_partial(model, device, seg: SegmentedForward, seed=0) -> bool:
+def check_partial(model, device, seg: SegmentedForward, seed=0, base=None):
     """Bitwise check of a partial-chunk SegmentedForward (n < 128 tokens) against the plain transformers forward:
-    once as the first chunk of a prompt (empty cache) and once after a 128-token chunk. Logits and cache."""
+    once as the first chunk of a prompt (empty cache) and once after a 128-token chunk. Logits and cache.
+    Returns (ok, base): base is the 128-token prefix cache, passed back in for the next length (built once)."""
     from transformers import DynamicCache
     vocab = model.config.vocab_size
     g = torch.Generator().manual_seed(seed + seg.n)
-    prefix = torch.randint(1, vocab, (128,), generator=g).tolist()
     piece = torch.randint(1, vocab, (seg.n,), generator=g).tolist()
 
     def copy(c):
         return DynamicCache(ddp_cache_data=[(l.keys, l.values) for l in c.layers])
 
-    base = model(input_ids=torch.tensor([prefix], device=device), use_cache=True).past_key_values
+    if base is None:
+        prefix = torch.randint(1, vocab, (128,), generator=torch.Generator().manual_seed(seed + 1000)).tolist()
+        base = model(input_ids=torch.tensor([prefix], device=device), use_cache=True).past_key_values
     for use_prefix in (False, True):
         ref = copy(base) if use_prefix else None
         out = model(input_ids=torch.tensor([piece], device=device), past_key_values=ref, use_cache=True)
         mine = copy(base) if use_prefix else DynamicCache(config=model.config)
         _, logits = seg.run(mine, piece, 128 if use_prefix else 0)
-        if not torch.equal(logits, out.logits):
-            return False
+        if not same_logits(logits, out.logits):
+            return False, base
         for li in range(len(mine.layers)):
             if not (torch.equal(mine.layers[li].keys, out.past_key_values.layers[li].keys)
                     and torch.equal(mine.layers[li].values, out.past_key_values.layers[li].values)):
-                return False
-    return True
+                return False, base
+    return True, base
 
 
 @torch.inference_mode()
@@ -371,12 +491,12 @@ def check_shadow(model, device, seg1: SegmentedForward, contexts=(1, 37, 130, 30
 
 def check_prefill_shadow(model, device, segs: dict, seg1: SegmentedForward, contexts=(37, 130, 300, 700, 768),
                          steps=8, seed=0):
-    """Round 19: bit-for-bit check of prompt-chunk attention on the shadow (shadow.attend_prefill) against the
-    plain transformers forward. segs: {chunk length: SegmentedForward} (128 and the partial lengths). For prompts
-    of several lengths every chunk's logits are compared (the first chunk takes PyTorch's is_causal path, later
-    ones transformers' mask); on one prompt the shadow is made stale after the first chunk (as after a copied
-    prefix), so the rebuild path runs too; then `steps` decodes continue on the same shadow (seg1, decode shadow
-    on). Prompts whose last chunk length has no graph are skipped. Returns (ok, reason)."""
+    """Round 20: bit-for-bit check of prompt chunks that fill the decode shadow (shadow.fill) against the plain
+    transformers forward. segs: {chunk length: SegmentedForward} (128 and the partial lengths). For prompts of
+    several lengths every chunk's logits are compared; on one prompt the shadow is made stale after the first
+    chunk (as after a copied prefix), so the rebuild path runs too; then `steps` decodes continue on the filled
+    shadow (seg1, decode shadow on), and the first of them must find it complete. Prompts whose last chunk
+    length has no graph are skipped. Returns (ok, reason)."""
     from transformers import DynamicCache
     if 128 not in segs or seg1 is None:
         return False, "no chunk or decode graph"
@@ -403,8 +523,8 @@ def check_prefill_shadow(model, device, segs: dict, seg1: SegmentedForward, cont
                 seg.prefill_shadow = True
                 _, logits = seg.run(mine, ids, s)
                 if seg._sh is None and len(ids) > 1:
-                    return False, f"prefill shadow not used at context {plen} (budget too small?)"
-                if not torch.equal(logits, out.logits):
+                    return False, f"shadow not filled at context {plen} (budget too small?)"
+                if not same_logits(logits, out.logits):
                     return False, f"logits differ at context {plen}, chunk at {s}"
                 if ci == 2 and s == 0:                          # stale shadow: the next chunk rebuilds it
                     sh = getattr(mine, _shadow.ATTR, None)
@@ -412,6 +532,9 @@ def check_prefill_shadow(model, device, segs: dict, seg1: SegmentedForward, cont
                         sh.n = [0] * len(sh.n)
             tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
             seg1.shadow = True
+            sh = getattr(mine, _shadow.ATTR, None)
+            if plen > 1 and not (sh and all(c == plen for c in sh.n)):
+                return False, f"shadow incomplete after the prompt at context {plen}"
             for step in range(steps):
                 out = model(input_ids=tok, past_key_values=ref, use_cache=True)
                 ref = out.past_key_values

@@ -181,7 +181,7 @@ def test_partial_chunk_segments_exact():
     for dtype in (torch.float32, torch.bfloat16):
         model = tiny_qwen(dtype)
         for n in (1, 5, 72, 127):
-            assert check_partial(model, "cpu", SegmentedForward(model, n, "cpu", False))
+            assert check_partial(model, "cpu", SegmentedForward(model, n, "cpu", False))[0]
     model = tiny_qwen(torch.float32)
     ex = RealExecutor(model, "cpu", graphs=True)
     ex.partial = {n: SegmentedForward(model, n, "cpu", False) for n in range(1, 128)}
@@ -203,10 +203,12 @@ def test_partial_chunk_segments_exact():
     assert any(1 < n < 128 for n in used)
 
 
-def test_skipped_output_head_exact_and_prefix_token_materialized():
+def test_skipped_output_head_exact_and_prefix_token_materialized(monkeypatch):
     """Non-final 128-token chunks skip the output head (last layer's MLP, norm, lm_head). Outputs stay exact,
     the head really is skipped, and a later request whose WHOLE prompt equals a 128-aligned prefix of an
-    earlier prompt still gets the right first token (computed on demand from the stashed segment inputs)."""
+    earlier prompt still gets the right first token (computed on demand from the stashed segment inputs).
+    The multi-chunk path (off by default since round 19) is switched on here so both paths are covered."""
+    monkeypatch.setenv("DOTC_MULTI", "1")
     import random
     import torch
     from bench.driver import WallClock, replay

@@ -5,6 +5,8 @@ product's rows do not depend on how many rows the call has, so a multi pass must
 """
 import random
 
+import pytest
+
 import torch
 
 from bench.driver import WallClock, replay
@@ -13,6 +15,13 @@ from dotc.model_ops import RealExecutor
 from dotc.oracle import oracle_for_fixture
 from dotc.policy import BaselinePolicy, TwoClockPolicy
 from tests.helpers import random_fixture, tiny_qwen
+
+
+@pytest.fixture(autouse=True)
+def _multi_on(monkeypatch):
+    """The multi-chunk path is off by default since round 19 (exact on the T4 but slower); these tests switch it
+    on (a test that wants it off sets DOTC_MULTI=0 itself)."""
+    monkeypatch.setenv("DOTC_MULTI", "1")
 
 
 def test_multi_built_and_checked():

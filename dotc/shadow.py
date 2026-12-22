@@ -164,35 +164,20 @@ def attend(sh: DecodeShadow, i: int, q, k, v, out, sf: float, groups: int) -> No
     out.copy_(o.transpose(1, 2))       # float32 -> float16 rounding, the same conversion as .to(float16)
 
 
-def attend_prefill(sh: DecodeShadow, i: int, q, k, v, mask, out, sf: float, groups: int) -> None:
-    """Round 19: attention of a prompt chunk (q: [1, heads, n, hd], n > 1) on the shadow, the same operations
-    PyTorch's math attention runs (aten _scaled_dot_product_attention_math, after sdpa() turned a boolean mask
-    into 0 / -inf):
-        query = q.to(float32) * sf;  attn = query @ (K^T * sf);  attn += mask;  attn = _safe_softmax(attn)
-        out   = (attn @ V).to(float16)
-    mask: what transformers hands to sdpa. None with n > 1 means is_causal=True, for which PyTorch builds
-    ones(n, L).tril(). Only the chunk's new rows are added to the shadow (all rows if it is behind, e.g. after a
-    copied prefix or an eager chunk). out: [1, n, heads, hd] float16 (the layout transformers returns)."""
+def fill(sh: DecodeShadow, i: int, k, v, n: int, sf: float, groups: int) -> None:
+    """Round 20: a prompt chunk of n tokens adds its rows to the decode shadow of layer i (k, v: the layer's float16
+    cache after the chunk, [1, kv_heads, L, hd]). The same element-by-element steps attend_f32 runs for a row
+    (float16 -> float32 copy into 12 heads, K times sf), so every row ends up with the same bits whichever call
+    wrote it. If the shadow is behind (a copied prefix, an eager chunk), all L rows are written."""
     _, kvh, L, hd = k.shape
-    n = q.shape[2]
     a = L - n if sh.n[i] == L - n else 0
     m = L - a
-    sh.K[i:i + 1, :, a:L, :].view(1, kvh, groups, m, hd).copy_(k[:, :, a:L, :].unsqueeze(2).expand(1, kvh, groups, m, hd))
-    sh.K[i:i + 1, :, a:L, :].mul_(sf)
+    ks = sh.K[i:i + 1, :, a:L, :]
+    ks.view(1, kvh, groups, m, hd).copy_(k[:, :, a:L, :].unsqueeze(2).expand(1, kvh, groups, m, hd))
+    ks.mul_(sf)
     sh.V[i:i + 1, :, a:L, :].view(1, kvh, groups, m, hd).copy_(v[:, :, a:L, :].unsqueeze(2).expand(1, kvh, groups, m, hd))
     sh.n[i] = L
-    query = q.to(torch.float32) * sf
-    attn = torch.matmul(query, sh.K[i:i + 1, :, :L, :].transpose(-2, -1))
-    if mask is None:
-        mask = torch.ones(n, L, dtype=torch.bool, device=q.device).tril()
-    if mask.dtype == torch.bool:
-        mask = torch.zeros(mask.shape, dtype=q.dtype, device=q.device).masked_fill_(mask.logical_not(), float("-inf"))
-    attn.add_(mask)
-    attn = _SAFE_SOFTMAX(attn, -1)
-    out.copy_(torch.matmul(attn, sh.V[i:i + 1, :, :L, :]).transpose(1, 2))
 
-
-_SAFE_SOFTMAX = getattr(torch, "_safe_softmax", None) or (lambda x, d: torch.softmax(x, d))
 
 
 def attend_staged(sh: DecodeShadow, i: int, L: int, row, query, o_out) -> None:

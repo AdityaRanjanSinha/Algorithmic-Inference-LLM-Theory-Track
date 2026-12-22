@@ -39,7 +39,7 @@ LINEARS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down
 
 
 def enabled() -> bool:
-    return os.environ.get("DOTC_MULTI", "1") != "0"
+    return os.environ.get("DOTC_MULTI", "0") != "0"      # off by default: exact on the T4 but slower (round 12)
 
 
 def max_chunks() -> int:
@@ -210,7 +210,7 @@ def check_multi(model, device, mf: MultiForward, finish, seed=0):
             if not same_cache(cache, ref_cache):
                 return False, f"{label}: K/V cache differs"
             logits = finish(stash)
-            if not torch.equal(logits, ref_logits):
+            if not torch.equal(logits, ref_logits[:, ref_logits.shape[1] - logits.shape[1]:]):   # head_rows: last rows
                 return False, f"{label}: logits differ"
     return True, "ok"
 

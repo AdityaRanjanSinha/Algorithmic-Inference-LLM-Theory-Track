@@ -67,22 +67,25 @@ def _segs(model, lengths):
     return segs
 
 
+@pytest.mark.parametrize("first", [False, True])
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float16])
-def test_prefill_shadow_bitwise_equal_to_transformers(dtype):
-    """Round 19: prompt chunks on the shadow (is_causal first chunk, masked later chunks, partial last chunk, a
-    stale shadow rebuilt, then decodes on the same shadow) equal the plain forward bit for bit."""
+def test_prefill_shadow_bitwise_equal_to_transformers(dtype, first):
+    """Round 20: prompt chunks that fill the decode shadow (first chunk, later chunks, partial last chunk, a stale
+    shadow rebuilt), then decodes on the filled shadow, equal the plain forward bit for bit."""
     model = tiny_qwen(dtype, seed=4, vocab=700, hidden=256, layers=3, heads=8, kv=2, inter=512)
     shadow.set_budget(2 ** 30)
     with sdpa_kernel(SDPBackend.MATH):
         seg1 = SegmentedForward(model, 1, "cpu", False)
         segs = _segs(model, (128, 37, 2, 44, 60))
+        if first:                                   # first chunks through the round-20 first-chunk path
+            segs[128].capture_first()
         ok, why = check_prefill_shadow(model, "cpu", segs, seg1, contexts=(37, 130, 300, 300 + 128 - 84, 128))
     assert ok, why
     assert shadow.live_bytes() == 0
 
 
 def test_prefill_shadow_catches_a_difference():
-    """Negative control: a prefill shadow with a slightly different scale must fail."""
+    """Negative control: chunks that fill the shadow with a slightly different scale must fail (at the decodes)."""
     model = tiny_qwen(torch.float32, seed=4, vocab=700, hidden=256, layers=2, heads=8, kv=2, inter=512)
     shadow.set_budget(2 ** 30)
     with sdpa_kernel(SDPBackend.MATH):
@@ -94,8 +97,8 @@ def test_prefill_shadow_catches_a_difference():
 
 
 def test_prefill_shadow_engine_exact_sized_once():
-    """Whole engine with prefill and decode shadows on: oracle tokens, every shadow sized once from the request's
-    final length (no re-allocation), all freed."""
+    """Whole engine with prompt chunks filling the decode shadow: oracle tokens, every shadow sized once from the
+    request's final length (no re-allocation), all freed."""
     model = tiny_qwen(torch.float32, seed=6, vocab=3000, hidden=256, layers=3, heads=8, kv=2, inter=512)
     fx = random_fixture(13, vocab=3000, n=12, max_prompt=400, max_out=10, pressure=False)
     with sdpa_kernel(SDPBackend.MATH):

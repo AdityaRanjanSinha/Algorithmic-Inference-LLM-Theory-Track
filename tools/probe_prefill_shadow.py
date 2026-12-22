@@ -1,4 +1,6 @@
 """T4 probe (round 19): prompt-chunk attention on the per-request float32 shadow, and the first-chunk overhead.
+(Kept as the record of Colab step 26. Since round 20 the prefill_shadow flag means "prompt chunks fill the decode
+shadow" and the chunk's attention is untouched: tools/probe_round20.py times that.)
 
 Round 19's diagnosis (results/diagnose_trace_log.txt) showed two things about prompt chunks on the T4:
   * chunk time grows with the context (23.3 ms at 256 tokens -> 27.4 ms at 640): PyTorch's math attention converts

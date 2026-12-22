@@ -625,3 +625,47 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
   CPU tests (math path forced): bit-exact in float32 and float16, negative control caught, whole engine exact with
   every shadow allocated once. Expected: ~0.7 ms per 128 tokens of context per chunk, ~10 ms per 768-token prompt.
 - (2) is profiled in the same Colab step (`tools/probe_prefill_shadow.py`).
+
+## Round 19b on the T4 (22 Dec, `results/prefill_shadow_probe*`, `results/strict_r19_t4*`, Colab step 26)
+
+- The prompt-chunk shadow failed its start-up check ("logits differ at context 130, chunk at 128") and stayed off,
+  so nothing inexact ran: every strict trace was exact. The reason is in the profile: only a request's first chunk
+  (no mask, is_causal) takes PyTorch's math path. Later chunks get a mask from transformers, so transformers repeats
+  K and V to 12 heads itself and PyTorch picks its memory-efficient kernel (`fmha_cutlassF_f16_aligned_32x128_rf_sm75`,
+  0.77 ms for 28 layers at context 256). My round-19 reading ("math attention re-converts the cache every chunk")
+  was wrong for chunks; attend_prefill is removed.
+- First-chunk overhead explained: first chunk wall 29.9 ms, 701 kernel launches, math attention 3.2 ms of GPU time;
+  second chunk 26.3 ms, 232 launches.
+- Strict P4 fell from 75 ms (round 15) to 109 ms in 2 of 3 runs (1.11x). In those runs the start-up gap was two
+  chunks plus a pass: after a batched decode, s2's and s3's last chunks ran back to back. The first batched passes
+  took 32-33 ms on the T4 against 21-24 ms in the build-time table (each stream's first decode builds its shadow
+  for the whole 768-token prompt). The executor learns a pass-time scale from measured passes, and that scale carries
+  over to the next engine in the same worker: run 1 taught it "passes are slow", so in runs 2 and 3 the starvation
+  guard waited longer and let the second chunk through. A sim with 33 ms passes reproduces it (128 ms worst gap).
+- Rejected in the simulator: making the starvation guard count the junior's own pass (fixes P4, but Burst traces
+  with many streams lose up to 16 points: b108 p95 TTFT 158 -> 2156 ms) and lowering junior_alone_factor_bdec
+  (B7 -4 points). The fix belongs in the cost, not the policy.
+
+## Round 20 (22 Dec): first chunk in one graph, shadow filled during the prompt, head on the last rows
+
+- First-chunk graph (`graphs.capture_first`, `DOTC_FIRST_GRAPH=0` off): with an empty cache, the attention reads
+  only the chunk's own k and v, which have a fixed size, so segments 0-27 and all 28 attentions are captured as one
+  graph. The attention gets torch.cat([empty, k]), exactly what DynamicLayer.update returns, and runs through
+  transformers' own sdpa function with no mask (what create_causal_mask returns for an empty cache), so PyTorch takes
+  the same is_causal math path. After the replay the same k, v go into the cache with cache.update. The last segment
+  (head) is the existing graph, fed by a copy of the body's last hidden state (the same copy finish() does). The
+  start-up self-check runs again with the path on, or it is dropped. Expected: about 3-5 ms off every request's first
+  token.
+- Shadow fill (`shadow.fill`, the `prefill_shadow` flag, `DOTC_PREFILL_SHADOW=0` off): every prompt chunk, after its
+  normal attention, adds its rows to the decode shadow with the same element-by-element steps the first decode would
+  run, so a stream's first decode finds it complete. Start-up check `check_prefill_shadow`: chunk logits, the shadow
+  complete after the prompt, 8 decodes on it. Expected: first batched passes back to the table time, a steadier P4.
+- Pass-time scale: each pass's ratio to the table is clamped to 0.8-1.25 before the moving average, so one slow pass
+  barely moves it.
+- Head on the last 16 rows (`check_head_rows`, `DOTC_HEAD_ROWS=0` off): round 17 found cuBLAS computes the head as one
+  chain for 2-16 rows and for 65-128 rows, so the last 16 rows alone get the same bits. At start-up each length
+  65-128 is compared on real hidden states (cuBLAS against cuBLAS); only passing lengths use it. Expected ~1 ms off
+  every last chunk (head 3.1 ms at 128 rows).
+- CPU: 79 tests pass (new: tests/test_first_chunk.py; fill and first-path variants in tests/test_shadow.py and
+  tests/test_fused.py), stress 930/930 + 10/10 exact. T4: Colab step 27 (canary, start-up time, on/off probe
+  `tools/probe_round20.py`, weak strict traces, random seeds 300-304; the simulator predicts 20.0 for each of those).
