@@ -150,7 +150,7 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
   - These practice and random numbers come from the final code, so the report's table can use them as they are.
 - **Safety:** the partial-chunk graph budget now leaves 1.5 GB of the GPU free for the timed runs on any machine.
 
-### Round 10 (20 Dec): decode attention without re-converting the whole cache (T4 confirmed, GitHub commit 957f090; this is the code to submit)
+### Round 10 (20 Dec): decode attention without re-converting the whole cache (T4 confirmed, GitHub commit 957f090)
 - **Finding (from PyTorch's source, v2.12.0 `attention.cpp` and `sdp_utils.cpp`, matched to the round-9 profile):** for a decode, transformers asks PyTorch for grouped-query attention (12 query heads, 2 key/value heads). On a T4 neither fused kernel accepts that (flash attention needs sm80+, the memory-efficient kernel needs equal head counts), so PyTorch runs its "math" fallback: convert the whole cache to float32, repeat the 2 heads to 12, multiply the keys by the scale, then two matrix products and a softmax. The first three steps touch every cached token again at every step (~29 KB per token per layer). That is why a decode grew by 5.5 us per token of context (19.3 / 21.0 / 22.3 ms at 300 / 600 / 830 tokens), and the float32 kernels in the profile (0.98 ms scale multiply, 0.91 ms float32 matrix-vector products at context 600) are this path.
 - **Built:** `dotc/shadow.py`. Those three steps are element by element, so an old token's float32 values never change. Each request keeps them in a float32 "shadow" (344 KB per token) and adds one row per step; the matrix products and softmax run on the same numbers with the same PyTorch calls and layout. `_safe_softmax` equals plain softmax here because a decode has no mask (no score is -inf). Checked at start-up against the plain transformers decode (contexts 1-700, 32 steps each, including a re-allocation); falls back by itself; freed when its request finishes; budget = free memory minus 1.5 GB, at most 4 GB.
 - **CPU tests:** bit-identical to PyTorch's math attention in float32 and float16, end-to-end engine exact, shadows freed, a too-small budget falls back with the same tokens, and a negative control (scale off by one part in a million) is caught.
@@ -160,6 +160,35 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
   - Random rehearsal (same 20 held-out traces, `results/random_t4.json`): **39.50/40** (Burst 19.71, Pressure 19.79), every run exact, 17 of 20 at full points. Our times improved on 17 of 20 traces, but the baseline, measured again in each run, varied a lot (Pressure 109: 302 ms in round 9, 216 ms now; Burst 104: 43.5 vs 41.3 ms), so the raw total moved down 0.12. Scored against the average of the three baseline runs (round 8, 9 and 10; the baseline code never changed): round 8 38.80, round 9 39.55, **round 10 39.66**. Short of full points: Burst 104 (one 59-token request, 24.2 ms), Pressure 101 (worst gap is now the start-up gap, 3 chunks + 1 decode, ~105 ms vs ~98 needed), Pressure 109 (baseline 216 ms this run).
   - Public pair (`results/practice.json`, medians of 3, all 18 runs exact): Burst p95 TTFT 8187.4 -> **2353.7 ms (3.48x)**, ablation 3431.7 ms; Pressure p95 worst gap 394.3 -> **115.5 ms (3.41x)**, ablation 162.1 ms; Pressure p95 TTFT 12083.5 -> 5015.7 ms (ablation 6089.3); makespan Burst 11431 -> 4759 ms (ablation 4734), Pressure 13444 -> 6892 ms (ablation 6932). 40/40. Calibration medians: decode 17.83 ms, chunk 30.90 ms, inner chunk 25.99 ms.
   - Peak allocated memory: baseline 3075 / 3106 MiB; optimized 9508 / 10707 MiB; ablation 9457 / 9684 MiB (graph pool 4869 MiB + decode shadows; the T4 has 15 GB). Older results: `results/before_round10/`.
+
+### Rounds 11-18 (20-22 Dec): stricter traces, batched decoding, and the exact order of cuBLAS's products
+Full details and every number: `docs/research-what-is-left.md` (sections "Round 11" to "Round 18 on the T4").
+- **Stricter test set (round 11):** `bench/strict.py` = 27 hand-built edge traces (lone long prompts, 24 x 768 maximum
+  load, many identical prompts, steady streams with long outputs). `bench/run_strict.py` runs them on the T4.
+  First T4 run: Burst 15.73/20, Pressure 18.12/20, all exact; the simulator was within ~0.3 points per family.
+- **Several prompt chunks in one forward (round 12, `dotc/multi.py`):** exact on the T4 but slower, so the start-up
+  check turns it off by itself (6 chunks in one pass 206 ms vs 6 x 26 ms): cuBLAS changes kernels with the row count.
+- **Several streams' decodes in one pass (rounds 13-15, `dotc/bdecode.py`, `dotc/gemv_cuda.py`):** the obstacle to
+  batching was that cuBLAS's one-row product (gemv) adds in a different order than a many-row product. Recovered
+  cuBLAS's adding order on the T4 with order-revealing inputs (`tools/probe_gemv_order.py`, `tools/gemv_family.py`,
+  `dotc/gemv_params.json`), then wrote a CUDA kernel that adds in exactly that order for several rows at once
+  (bit-exact for every shape and 1-8 rows, checked at start-up; it falls back by itself). Round 15 moved attention's
+  small per-stream steps inside the CUDA graphs. One pass for 2 / 4 / 8 streams: 21.5 / 28.6 / 44.4 ms vs 17.4 ms
+  for one stream (`results/graph_check_r15_log.txt`, `results/bdecode_profile*`). Strict Pressure 18.12 -> 19.69
+  (P4, steady streams with 12 long outputs: 0.95x -> 1.75x), all exact.
+- **Overfitting check:** seeds 200-209 were never used for tuning. Prediction written before the run: Burst ~18.7,
+  Pressure ~20.0; T4: **38.63/40 (Burst 18.63, Pressure 20.00)**, all exact (`results/random_seed200_t4*`). Tuning
+  seeds 100-109 with round 15: 39.83/40 (`results/random_r15_t4*`). Strict with round 15: Burst 16.04, Pressure
+  19.69 (`results/strict_r15_t4*`).
+- **cuBLAS's prompt-chunk order (rounds 16-18, `dotc/tc_gemm.py`, `dotc/tc_fast.py`, `dotc/tc_prefill.py`):** our
+  own tensor-core kernels reproduce cuBLAS's 128-row products bit for bit for q, o, gate, up, down and the output
+  head, for any number of rows: cuBLAS splits long sums into slices (q/o 2 x 768, down 5 x 1792), rounds each to
+  fp16 and adds them in order (`results/splitk_probe*`, `results/tc_prefill_tune*`). k/v (12-slice reduce) not
+  matched. **Limit found:** inside a CUDA graph, even cuBLAS over 6 chunks at once is only 1.21x faster than chunk
+  by chunk, and our kernel reaches 0.73x of cuBLAS, so it is not used. A lone long prompt's first token is bound
+  by 128-row products that already run near cuBLAS's best (B2/B4/B11 stay at ~1.1-1.6x).
+- **Code to submit:** current `main` (round 15 engine; rounds 16-18 are probes and tools, not used by the engine).
+  Final public-pair numbers for this code: Colab step 24 (`results/practice.json`).
 
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
