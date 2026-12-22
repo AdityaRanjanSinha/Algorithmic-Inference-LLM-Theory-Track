@@ -562,3 +562,29 @@ one-chain kernel mark slice boundaries; checked on the CPU against the emulated 
 matches F.linear on random, real and order-revealing inputs at 21 row counts; C. our kernel's exactness at 128 rows
 and over 256-768 rows chunk by chunk, timed against cuBLAS for each tile configuration, with the total for 28
 layers' linears. It writes `results/tc_fast_plan.json` for the engine (round 18 if exact and faster).
+
+## Round 17 on the T4 (22 Dec, `results/splitk_probe*`, `results/tc_fast_plan.json`, Colab step 22)
+
+- Slice scan (every row count 2-128): q/o one chain at 2-16 rows (wmma), 16-wide interleaved splits at 17-64
+  (64x64 sliced1x4 kernel), 2 slices of 768 at 65-128. down: one chain 2-16, 32-wide interleave 17-64, 8 slices of
+  1152 at 65-78, 5 of 1792 at 79-128. gate/up: one chain except 12-16 and 28-58 rows (sliced kernels); head one
+  chain except 17-64. k/v: reduce-kernel splits by row count (6, 5, 8, 12 slices), and at 105-128 rows identical
+  input rows give different answers (row-dependent split).
+- Combine rules: q = serial with the bias added in the last slice; o and down = serial; gate/up/head = one chain
+  with float32 bias. Each matches F.linear exactly at every row count 65-128 tested, on random inputs at three
+  scales, real hidden states and order-revealing inputs. k/v: reduce of float32 partials then fp16(fp16(t) + b) at
+  33-100 rows, of fp16 partials at 2-32; at 112-128 no rule matched (they stay on cuBLAS).
+- Our kernel (dotc/tc_fast.py) is bit-exact for q, o, gate, up, down and the head in all 8 tile configurations, at
+  128 rows and over 256-768 rows against cuBLAS chunk by chunk: several chunks can share one product exactly. But
+  it is about half cuBLAS's speed: 28 layers' products 62.4 vs 32.0 ms for one chunk, 221 vs 192 ms for six chunks
+  in one call (isolated calls, event timing).
+
+## Round 18 (22 Dec): the same bits, faster (`dotc/tc_prefill.py`)
+
+Same chains and serial combine as round 17, with ldmatrix.x4 fragment loads, two shared-memory stages (one
+barrier per K tile), warp tiles up to 64 x 64 and the running fp16 slice value kept in the output (read-add-write
+by the owning thread, like cuBLAS's serial split-K). CPU test: bit for bit equal to round 17's kernel for all 11
+tile configurations, partial row tiles, uneven slices and every bias placement (`tests/test_tc_prefill.py`). The
+64 x 64 warp tiles spill a few registers (64-100 bytes); kept as candidates. `tools/tune_tc_prefill.py` (Colab
+step 23): exactness per configuration and row count, best configuration per shape -> `dotc/tc_prefill_tune.json`,
+and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by chunk vs ours (k, v on cuBLAS).
