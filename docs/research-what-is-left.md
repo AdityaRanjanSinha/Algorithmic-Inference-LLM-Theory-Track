@@ -496,3 +496,24 @@ at the CPU (launch overhead), not the GPU.
 - Random rehearsal on the T4 (seeds 100-109, 3 runs each, all exact): 39.83/40 (Burst 19.83, Pressure 20.00, all
   10 Pressure traces at full marks). Before batched decoding on the same seeds: 39.62 (round 9) / 39.50 raw (round
   10). Only seed 104 burst (a single 59-token request, 1.83x) is short of full marks.
+
+## Round 16 (22 Dec): an exact tensor-core product for prompt chunks? (probe)
+
+With round 15's pass times the simulator gives strict Pressure 19.67/20 (P4 1.61x the only gap) and random Pressure
+20/20 on the T4. The points left are lone prompts in Burst (B2/B4/B11 1.34x, B5 1.42x): their first-token time is
+pure prefill, and a 128-token chunk is ~24 ms of cuBLAS products that we must reproduce bit for bit. cuBLAS is
+inefficient at exactly 128 rows (round 12 probe: 33.5 ms of linears at 128 rows vs 18.4 per 128 at 512 rows) and
+changes kernels with the row count, which is what breaks batching.
+
+Idea: the T4 kernels (turing_fp16_s1688gemm_fp16_*) all use one tensor-core instruction, HMMA.1688. Its internal
+adding is fixed hardware; a kernel only chooses which 8-wide K slices go into which accumulator and in which order,
+and how accumulators and bias are combined. A kernel of our own issuing the same instruction (PTX mma.sync
+m16n8k8) with the same choices should reproduce cuBLAS's bits for ANY number of rows, so several chunks (of one
+or several requests) could share one product. `dotc/tc_gemm.py` is the probe kernel with every such choice as a
+parameter (92 variants); `tools/probe_tc_gemm.py` (Colab step 21) lists cuBLAS's kernels per row count and tests
+every variant on random, real and order-revealing inputs (two huge products of opposite sign among ones).
+`tests/test_tc_gemm.py` checks the fragment indexing on CPU with a stand-in for the instruction.
+
+Overfitting check in the same step: a T4 rehearsal on seeds 200-209, never used by any round. Prediction from the
+simulator before the run (round 15 pass table): Burst 18.69, Pressure 20.00 (off: 18.74 / 19.99); on seeds
+100-109 the simulator was 0.3 below the T4 on Burst.
