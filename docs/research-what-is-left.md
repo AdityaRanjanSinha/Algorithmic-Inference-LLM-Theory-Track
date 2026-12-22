@@ -669,3 +669,17 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
 - CPU: 79 tests pass (new: tests/test_first_chunk.py; fill and first-path variants in tests/test_shadow.py and
   tests/test_fused.py), stress 930/930 + 10/10 exact. T4: Colab step 27 (canary, start-up time, on/off probe
   `tools/probe_round20.py`, weak strict traces, random seeds 300-304; the simulator predicts 20.0 for each of those).
+
+## Round 20 on the T4 (22 Dec, `results/startup_check*`, `results/round20_probe*`, `results/strict_r20_t4*`, `results/random_seed300_t4*`, Colab step 27)
+
+- Official canary: PASS (plain oracle and our engine both [16, 13, 220, 16]; versions equal the canary's).
+- Start-up: model load 44 s (limit 300), first make_engine 71.5 s (limit 120, 49 s spare), warmup replay 0.3 s.
+  Every start-up check passed: first-chunk graph ok, head on last rows ok for 64 of 64 lengths, shadow fill ok.
+- On/off probe: the first-chunk graph saves nothing (128-token prompt 29.41 vs 29.19 ms, 768-token prompt 167.8 vs
+  167.1): the round-19b "first chunk +3.5 ms" came from the profiler, not the engine. Shadow fill saves nothing
+  either: the first batched pass of two fresh 768-token streams is 32.7 ms with or without it, and the second pass
+  30.7 ms, so a 2-stream pass at context 768 simply costs ~31-33 ms (the build-time table, 20.7 ms, is measured at
+  short contexts). Head on last 16 rows: last chunk 29.83 ms vs 32.97 in round 19b (inner chunk unchanged 25.2).
+- Strict weak traces: B2 1.32x, B4 1.47x, B5 1.52x, B11 1.29x, B3 1.71x, P4 1.70x (16.95/20, back from 11.08;
+  the clamped pass-time learning), all exact. Random never-seen seeds 300-304: 40.00/40, all 10 exact (simulator
+  predicted 20.0 each).

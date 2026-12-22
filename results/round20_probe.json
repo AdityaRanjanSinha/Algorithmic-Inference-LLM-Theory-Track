@@ -1,0 +1,259 @@
+{
+ "status": {
+  "decode": "True",
+  "chunk": "True",
+  "head_rows": "True",
+  "head_rows_note": "64 of 64 lengths (65-128) pass",
+  "fused": "True",
+  "fused_note": "ok",
+  "first_graph": "True",
+  "first_graph_note": "ok",
+  "shadow": "True",
+  "shadow_note": "ok",
+  "multi": "False",
+  "multi_note": "off",
+  "calibration_ms": "{'decode': 18.62, 'chunk': 29.83, 'chunk_nf': 25.2}",
+  "bdecode": "True",
+  "bdecode_note": "ok",
+  "bdecode_ms": "{2: 20.29, 3: 23.27, 4: 25.06, 5: 30.2, 6: 32.58, 7: 35.04, 8: 38.59}",
+  "bdecode_single_ms": "17.31",
+  "bdecode_linear": "gemv",
+  "bdecode_sizes": "[2, 3, 4, 5, 6, 7, 8]",
+  "bdecode_build_s": "19.4",
+  "partial_lengths": "127",
+  "partial_failed": "[]",
+  "partial_mib": "3417",
+  "partial_budget_mib": "4800",
+  "partial_build_s": "28.1",
+  "prefill_shadow": "True",
+  "prefill_shadow_note": "ok",
+  "shadow_budget_mib": "0",
+  "build_s": "{'core': 5.2, 'first': 6.6, 'shadow': 15.7, 'calibrate': 16.0, 'bdecode': 35.5, 'partial': 63.6, 'prefill_shadow': 68.1}",
+  "captured": "True",
+  "enabled": "True"
+ },
+ "ab": {
+  "first": {
+   "on": [
+    {
+     "128-token prompt": [
+      29.687,
+      198
+     ],
+     "768-token prompt": [
+      168.475,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.316,
+      198
+     ],
+     "768-token prompt": [
+      167.769,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.409,
+      198
+     ],
+     "768-token prompt": [
+      167.971,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.654,
+      198
+     ],
+     "768-token prompt": [
+      167.624,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.311,
+      198
+     ],
+     "768-token prompt": [
+      166.569,
+      220
+     ]
+    }
+   ],
+   "off": [
+    {
+     "128-token prompt": [
+      29.168,
+      198
+     ],
+     "768-token prompt": [
+      167.41,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.5,
+      198
+     ],
+     "768-token prompt": [
+      167.089,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      28.83,
+      198
+     ],
+     "768-token prompt": [
+      168.623,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.328,
+      198
+     ],
+     "768-token prompt": [
+      165.005,
+      220
+     ]
+    },
+    {
+     "128-token prompt": [
+      29.186,
+      198
+     ],
+     "768-token prompt": [
+      165.88400000000001,
+      220
+     ]
+    }
+   ]
+  },
+  "fill": {
+   "on": [
+    {
+     "prefill": 341.673,
+     "first_pass": 33.251,
+     "second_pass": 31.102,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 338.418,
+     "first_pass": 32.441,
+     "second_pass": 30.624,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 338.034,
+     "first_pass": 32.692,
+     "second_pass": 30.716,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 336.446,
+     "first_pass": 32.538,
+     "second_pass": 30.553,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 334.073,
+     "first_pass": 32.874,
+     "second_pass": 30.937,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    }
+   ],
+   "off": [
+    {
+     "prefill": 339.437,
+     "first_pass": 32.763,
+     "second_pass": 30.727,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 336.695,
+     "first_pass": 32.85,
+     "second_pass": 30.798,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 337.356,
+     "first_pass": 32.669,
+     "second_pass": 30.596,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 336.117,
+     "first_pass": 32.545,
+     "second_pass": 30.461,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    },
+    {
+     "prefill": 333.721,
+     "first_pass": 32.559,
+     "second_pass": 33.96,
+     "toks": [
+      16,
+      62,
+      15,
+      16
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "log": [
+  "1. setup (imports + model load): 44.0 s (limit 300). torch 2.12.0+cu126, transformers 5.15.1, GPU Tesla T4; canary: torch 2.12.0+cu126, transformers 5.15.1, Tesla T4; model Qwen/Qwen2.5-1.5B@8faed761 vs Qwen/Qwen2.5-1.5B@8faed761",
+  "2. first make_engine (graph build + start-up checks): 71.5 s (limit 120). stages (s since start): {'core': 7.9, 'first': 9.2, 'shadow': 18.6, 'calibrate': 19.0, 'bdecode': 38.7, 'partial': 66.7, 'prefill_shadow': 71.5}; partial lengths 127, bdecode True, shadow True, shadow fill True (ok), first-chunk graph True (ok), head rows True (64 of 64 lengths (65-128) pass)",
+  "3. warmup replay (optimized + ablation, fresh engines): 0.3 s (limit 90); build + warmup 71.7 s",
+  "4. official canary: expected [16, 13, 220, 16], plain oracle [16, 13, 220, 16], our engine [16, 13, 220, 16] -> PASS",
+  "VERDICT: canary PASS; engine initialisation 71.5 s of 120 (49 s spare); build + warmup 71.7 s"
+ ],
+ "load_s": 43.9995379447937,
+ "init_s": 71.48585557937622,
+ "warm_s": 0.2611563205718994,
+ "canary_ok": true,
+ "plain": [
+  16,
+  13,
+  220,
+  16
+ ],
+ "engine": [
+  16,
+  13,
+  220,
+  16
+ ],
+ "status": {
+  "decode": "True",
+  "chunk": "True",
+  "head_rows": "True",
+  "head_rows_note": "64 of 64 lengths (65-128) pass",
+  "fused": "True",
+  "fused_note": "ok",
+  "first_graph": "True",
+  "first_graph_note": "ok",
+  "shadow": "True",
+  "shadow_note": "ok",
+  "multi": "False",
+  "multi_note": "off",
+  "calibration_ms": "{'decode': 17.82, 'chunk': 27.78, 'chunk_nf': 23.43}",
+  "bdecode": "True",
+  "bdecode_note": "ok",
+  "bdecode_ms": "{2: 19.65, 3: 22.62, 4: 24.28, 5: 29.58, 6: 31.58, 7: 34.75, 8: 37.91}",
+  "bdecode_single_ms": "16.73",
+  "bdecode_linear": "gemv",
+  "bdecode_sizes": "[2, 3, 4, 5, 6, 7, 8]",
+  "bdecode_build_s": "19.7",
+  "partial_lengths": "127",
+  "partial_failed": "[]",
+  "partial_mib": "3417",
+  "partial_budget_mib": "4800",
+  "partial_build_s": "28.0",
+  "prefill_shadow": "True",
+  "prefill_shadow_note": "ok",
+  "shadow_budget_mib": "0",
+  "build_s": "{'core': 7.9, 'first': 9.2, 'shadow': 18.6, 'calibrate': 19.0, 'bdecode': 38.7, 'partial': 66.7, 'prefill_shadow': 71.5}",
+  "captured": "True",
+  "enabled": "True"
+ }
+}

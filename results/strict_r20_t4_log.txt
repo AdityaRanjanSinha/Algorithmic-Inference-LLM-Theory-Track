@@ -1,0 +1,13 @@
+CUDA graphs: {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': True, 'first_graph_note': 'ok', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 18.62, 'chunk': 30.2, 'chunk_nf': 24.58}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.72, 3: 23.83, 4: 25.78, 5: 31.62, 6: 33.79, 7: 36.03, 8: 39.65}, 'bdecode_single_ms': 17.54, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 19.6, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3417, 'partial_budget_mib': 4800, 'partial_build_s': 28.2, 'prefill_shadow': True, 'prefill_shadow_note': 'ok', 'shadow_budget_mib': 0, 'build_s': {'core': 4.9, 'first': 6.2, 'shadow': 15.3, 'calibrate': 15.7, 'bdecode': 35.2, 'partial': 63.4, 'prefill_shadow': 68.2}, 'captured': True, 'enabled': True}
+[ 1/6] B2   burst    p95_ttft_ms    215.0 ->    162.7 ms (1.32x) = 13.21/20 ok             exact 1.000  sim 13.38 (1.34x)  peak 6502 MiB  [15s]  one request, 768-token prompt (6 chunks)
+[ 2/6] B4   burst    p95_ttft_ms    239.2 ->    162.9 ms (1.47x) = 14.69/20 ok             exact 1.000  sim 13.38 (1.34x)  peak 6639 MiB  [28s]  7 isolated 768-token requests, 700 ms apart, 1 output: no overlap, pure prefill speed
+[ 3/6] B5   burst    p95_ttft_ms    129.5 ->     85.0 ms (1.52x) = 15.23/20 ok             exact 1.000  sim 14.21 (1.42x)  peak 6531 MiB  [28s]  12 isolated short requests, 400 ms apart: per-request fixed cost
+[ 4/6] B11  burst    p95_ttft_ms    224.2 ->    174.1 ms (1.29x) = 12.88/20 ok             exact 1.000  sim 13.38 (1.34x)  peak 6503 MiB  [16s]  a long request decoding, then one short newcomer
+[ 5/6] P4   pressure p95_worst_gap_ms    150.7 ->     88.9 ms (1.70x) = 16.95/20 ok             exact 1.000  sim  9.57 (0.96x)  peak 6600 MiB  [19s]  4 steady x 768 with only 12 outputs: start-up gap dominates
+      worst gap 88.9 ms on s2: decode s3 (gap clock: protected stream); chunk d0 (128 tokens); decode s0 (gap clock: protected stream); decode s1 (gap clock: protected stream); decode s2 (gap clock: protected stream)
+[ 6/6] B3   burst    p95_ttft_ms     78.4 ->     45.9 ms (1.71x) = 17.10/20 ok             exact 1.000  sim 16.51 (1.65x)  peak 6467 MiB  [2s]  one request, 129 tokens (1 full + 1-token chunk)
+
+=== summary (108s) ===
+burst    mean 14.62/20 over 5 traces (simulator 14.17); all exact: True; max optimized peak 6639 MiB
+pressure mean 16.95/20 over 1 traces (simulator  9.57); all exact: True; max optimized peak 6600 MiB
+wrote results/strict_r20_t4.json

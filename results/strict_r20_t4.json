@@ -1,0 +1,520 @@
+{
+ "environment": {
+  "gpu": "Tesla T4",
+  "cuda_graphs": {
+   "decode": true,
+   "chunk": true,
+   "head_rows": true,
+   "head_rows_note": "64 of 64 lengths (65-128) pass",
+   "fused": true,
+   "fused_note": "ok",
+   "first_graph": true,
+   "first_graph_note": "ok",
+   "shadow": true,
+   "shadow_note": "ok",
+   "multi": false,
+   "multi_note": "off",
+   "calibration_ms": {
+    "decode": 18.62,
+    "chunk": 30.2,
+    "chunk_nf": 24.58
+   },
+   "bdecode": true,
+   "bdecode_note": "ok",
+   "bdecode_ms": {
+    "2": 20.72,
+    "3": 23.83,
+    "4": 25.78,
+    "5": 31.62,
+    "6": 33.79,
+    "7": 36.03,
+    "8": 39.65
+   },
+   "bdecode_single_ms": 17.54,
+   "bdecode_linear": "gemv",
+   "bdecode_sizes": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "bdecode_build_s": 19.6,
+   "partial_lengths": 127,
+   "partial_failed": [],
+   "partial_mib": 3417,
+   "partial_budget_mib": 4800,
+   "partial_build_s": 28.2,
+   "prefill_shadow": true,
+   "prefill_shadow_note": "ok",
+   "shadow_budget_mib": 0,
+   "build_s": {
+    "core": 4.9,
+    "first": 6.2,
+    "shadow": 15.3,
+    "calibrate": 15.7,
+    "bdecode": 35.2,
+    "partial": 63.4,
+    "prefill_shadow": 68.2
+   },
+   "captured": true,
+   "enabled": true
+  },
+  "trials": 3
+ },
+ "traces": [
+  {
+   "name": "B2",
+   "family": "burst",
+   "what": "one request, 768-token prompt (6 chunks)",
+   "shape": {
+    "n": 1,
+    "spread_ms": 0,
+    "mean_prompt": 768,
+    "mean_out": 64,
+    "repeated_prompts": 0
+   },
+   "points": 13.21,
+   "status": "ok",
+   "metric": "p95_ttft_ms",
+   "baseline_ms": 215.0,
+   "optimized_ms": 162.7,
+   "ratio": 1.32,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6519,
+    "optimized": 6502
+   },
+   "sim_points": 13.38,
+   "sim_ratio": 1.34,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 215.0477510001565,
+      "makespan_ms": 2483.5540369999762,
+      "max_ttft_ms": 215.0477510001565,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 235.81023499991716,
+      "makespan_ms": 2527.1924159999344,
+      "max_ttft_ms": 235.81023499991716,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 213.7411390001489,
+      "makespan_ms": 2621.586795000212,
+      "max_ttft_ms": 213.7411390001489,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 162.73620899983143,
+      "makespan_ms": 1535.393867999801,
+      "max_ttft_ms": 162.73620899983143,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 163.69035899992923,
+      "makespan_ms": 1536.503471999822,
+      "max_ttft_ms": 163.69035899992923,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 162.21159300016552,
+      "makespan_ms": 1517.9398310001488,
+      "max_ttft_ms": 162.21159300016552,
+      "exact_fraction": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "B4",
+   "family": "burst",
+   "what": "7 isolated 768-token requests, 700 ms apart, 1 output: no overlap, pure prefill speed",
+   "shape": {
+    "n": 7,
+    "spread_ms": 4200,
+    "mean_prompt": 768,
+    "mean_out": 1,
+    "repeated_prompts": 0
+   },
+   "points": 14.69,
+   "status": "ok",
+   "metric": "p95_ttft_ms",
+   "baseline_ms": 239.2,
+   "optimized_ms": 162.9,
+   "ratio": 1.47,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6519,
+    "optimized": 6639
+   },
+   "sim_points": 13.38,
+   "sim_ratio": 1.34,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 230.9445890000461,
+      "makespan_ms": 4418.313566000052,
+      "max_ttft_ms": 230.9445890000461,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 327.2121889999653,
+      "makespan_ms": 4423.072828000159,
+      "max_ttft_ms": 327.2121889999653,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 239.2471440000918,
+      "makespan_ms": 4421.231762000161,
+      "max_ttft_ms": 239.2471440000918,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 162.66970399988168,
+      "makespan_ms": 4358.147734999875,
+      "max_ttft_ms": 162.66970399988168,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 162.8636699999788,
+      "makespan_ms": 4357.71151799986,
+      "max_ttft_ms": 162.8636699999788,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 163.6074919999828,
+      "makespan_ms": 4359.016531999941,
+      "max_ttft_ms": 163.6074919999828,
+      "exact_fraction": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "B5",
+   "family": "burst",
+   "what": "12 isolated short requests, 400 ms apart: per-request fixed cost",
+   "shape": {
+    "n": 12,
+    "spread_ms": 4400,
+    "mean_prompt": 178,
+    "mean_out": 2,
+    "repeated_prompts": 0
+   },
+   "points": 15.23,
+   "status": "ok",
+   "metric": "p95_ttft_ms",
+   "baseline_ms": 129.5,
+   "optimized_ms": 85.0,
+   "ratio": 1.52,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6505,
+    "optimized": 6531
+   },
+   "sim_points": 14.21,
+   "sim_ratio": 1.42,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 149.71584999993865,
+      "makespan_ms": 4570.06672600005,
+      "max_ttft_ms": 149.71584999993865,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 119.12284600011844,
+      "makespan_ms": 4527.3216030000185,
+      "max_ttft_ms": 119.12284600011844,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 129.47576800015668,
+      "makespan_ms": 4514.7578700000395,
+      "max_ttft_ms": 129.47576800015668,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 85.02826700014339,
+      "makespan_ms": 4494.0802070000245,
+      "max_ttft_ms": 85.02826700014339,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 92.2847989998445,
+      "makespan_ms": 4469.28937299981,
+      "max_ttft_ms": 92.2847989998445,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 73.38779199999408,
+      "makespan_ms": 4471.803782000052,
+      "max_ttft_ms": 73.38779199999408,
+      "exact_fraction": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "B11",
+   "family": "burst",
+   "what": "a long request decoding, then one short newcomer",
+   "shape": {
+    "n": 2,
+    "spread_ms": 300,
+    "mean_prompt": 392,
+    "mean_out": 34,
+    "repeated_prompts": 0
+   },
+   "points": 12.88,
+   "status": "ok",
+   "metric": "p95_ttft_ms",
+   "baseline_ms": 224.2,
+   "optimized_ms": 174.1,
+   "ratio": 1.29,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6519,
+    "optimized": 6503
+   },
+   "sim_points": 13.38,
+   "sim_ratio": 1.34,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 219.7980529999768,
+      "makespan_ms": 2677.62559300013,
+      "max_ttft_ms": 219.7980529999768,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 224.1864689999602,
+      "makespan_ms": 2664.1387350000514,
+      "max_ttft_ms": 224.1864689999602,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 224.95765300004678,
+      "makespan_ms": 2670.7995340000252,
+      "max_ttft_ms": 224.95765300004678,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 171.43331500005843,
+      "makespan_ms": 1620.4511109999657,
+      "max_ttft_ms": 171.43331500005843,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 174.0857900001629,
+      "makespan_ms": 1639.5649440000852,
+      "max_ttft_ms": 174.0857900001629,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 175.92750299991167,
+      "makespan_ms": 1646.8371070000103,
+      "max_ttft_ms": 175.92750299991167,
+      "exact_fraction": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "P4",
+   "family": "pressure",
+   "what": "4 steady x 768 with only 12 outputs: start-up gap dominates",
+   "shape": {
+    "n": 5,
+    "spread_ms": 0,
+    "mean_prompt": 768,
+    "mean_out": 12.8,
+    "repeated_prompts": 0,
+    "steady_prompt": 768,
+    "steady_out": [
+     12,
+     12,
+     12,
+     12
+    ],
+    "newcomers": 1
+   },
+   "points": 16.95,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 150.7,
+   "optimized_ms": 88.9,
+   "ratio": 1.7,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6558,
+    "optimized": 6600
+   },
+   "sim_points": 9.57,
+   "sim_ratio": 0.96,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 2125.3073770001265,
+      "makespan_ms": 3265.2898680000817,
+      "max_ttft_ms": 2125.3073770001265,
+      "p95_worst_gap_ms": 128.06467999985216,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 2111.107056000037,
+      "makespan_ms": 3853.059132999988,
+      "max_ttft_ms": 2111.107056000037,
+      "p95_worst_gap_ms": 150.74843799993687,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 2570.635308999954,
+      "makespan_ms": 3807.4253279999084,
+      "max_ttft_ms": 2570.635308999954,
+      "p95_worst_gap_ms": 173.40093999996498,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 738.8062469999568,
+      "makespan_ms": 1643.1073730000207,
+      "max_ttft_ms": 738.8062469999568,
+      "p95_worst_gap_ms": 88.91335399994205,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       88.9,
+       "s2",
+       8,
+       [
+        "decode s3 (gap clock: protected stream)",
+        "chunk d0 (128 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 735.4162879998967,
+      "makespan_ms": 1633.5098079998716,
+      "max_ttft_ms": 735.4162879998967,
+      "p95_worst_gap_ms": 85.57482800006255,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       85.6,
+       "s0",
+       9,
+       [
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)",
+        "decode s3 (gap clock: protected stream)",
+        "chunk d0 (128 tokens)",
+        "decode s0 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 693.0018269999891,
+      "makespan_ms": 1633.441214999948,
+      "max_ttft_ms": 693.0018269999891,
+      "p95_worst_gap_ms": 105.55847599994195,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       105.6,
+       "s1",
+       1,
+       [
+        "chunk s2 (128 tokens)",
+        "chunk s3 (128 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "B3",
+   "family": "burst",
+   "what": "one request, 129 tokens (1 full + 1-token chunk)",
+   "shape": {
+    "n": 1,
+    "spread_ms": 0,
+    "mean_prompt": 129,
+    "mean_out": 8,
+    "repeated_prompts": 0
+   },
+   "points": 17.1,
+   "status": "ok",
+   "metric": "p95_ttft_ms",
+   "baseline_ms": 78.4,
+   "optimized_ms": 45.9,
+   "ratio": 1.71,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6501,
+    "optimized": 6467
+   },
+   "sim_points": 16.51,
+   "sim_ratio": 1.65,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 78.41947099996105,
+      "makespan_ms": 336.6049579999526,
+      "max_ttft_ms": 78.41947099996105,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 78.20949700021629,
+      "makespan_ms": 331.5803689999939,
+      "max_ttft_ms": 78.20949700021629,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 80.31550600003357,
+      "makespan_ms": 347.96577499992054,
+      "max_ttft_ms": 80.31550600003357,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 42.41024899988588,
+      "makespan_ms": 171.49341899994397,
+      "max_ttft_ms": 42.41024899988588,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 46.408867999844006,
+      "makespan_ms": 174.00639499987847,
+      "max_ttft_ms": 46.408867999844006,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 45.85734700003741,
+      "makespan_ms": 173.38825500019084,
+      "max_ttft_ms": 45.85734700003741,
+      "exact_fraction": 1.0
+     }
+    ]
+   }
+  }
+ ]
+}
