@@ -26,7 +26,7 @@ from . import bdecode as _bdecode
 from . import fused as _fused
 from . import multi as _multi
 from . import shadow as _shadow
-from .graphs import SegmentedForward, check_partial, check_shadow, self_check
+from .graphs import SegmentedForward, check_partial, check_prefill_shadow, check_shadow, self_check
 
 
 # Timing estimates are machine properties, not prompt-derived state, so they carry over between engines
@@ -83,6 +83,17 @@ def get_graphs(model, device, capture):
             seg1.shadow = bool(ok)
             status["shadow"], status["shadow_note"] = bool(ok), note
             status["shadow_budget_mib"] = round(_shadow._BUDGET["bytes"] / 2 ** 20)
+        status["prefill_shadow"], status["prefill_shadow_note"] = False, "off"
+        if status.get("shadow") and status.get("chunk") and os.environ.get("DOTC_PREFILL_SHADOW", "1") != "0":
+            # Prompt-chunk attention on the same shadow (round 19), only if bit-for-bit equal here too.
+            segs = {128: seg128, **partial}
+            try:
+                ok, note = check_prefill_shadow(model, device, segs, seg1)
+            except Exception as e:
+                ok, note = False, "error: " + repr(e)[:200]
+            for sg in segs.values():
+                sg.prefill_shadow = bool(ok)
+            status["prefill_shadow"], status["prefill_shadow_note"] = bool(ok), note
         mf = None
         status["multi"], status["multi_note"] = False, "off"
         if status.get("chunk") and _multi.enabled():
@@ -445,9 +456,10 @@ class RealExecutor:
 
     # -- model calls
     @torch.inference_mode()
-    def prefill(self, cache, ids, final: bool = True):
+    def prefill(self, cache, ids, final: bool = True, cap_hint: int = 0):
         """One prompt chunk. final=False means more chunks of this prompt follow, so nobody needs this chunk's
-        token right now: on the graph path the output head is skipped and a LazyToken is returned instead."""
+        token right now: on the graph path the output head is skipped and a LazyToken is returned instead.
+        cap_hint: the request's final length (prompt + outputs), so its attention shadow is sized once."""
         t = self.now()
         ev0 = self._start()
         seg = self.seg128 if len(ids) == 128 else self.partial.get(len(ids))
@@ -455,6 +467,8 @@ class RealExecutor:
         if seg is not None:
             if cache is None:
                 cache = DynamicCache(config=self.model.config)     # what the model creates itself
+            if cap_hint and not hasattr(cache, _shadow.HINT):
+                setattr(cache, _shadow.HINT, cap_hint)
             if not final and seg is self.seg128 and self.skip_head:
                 _, stash = seg.run(cache, ids, cache.get_seq_length(), logits=False)
                 tok = LazyToken(seg, stash)

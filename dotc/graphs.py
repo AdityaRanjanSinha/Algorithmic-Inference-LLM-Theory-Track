@@ -71,6 +71,10 @@ class SegmentedForward:
         # on a per-request float32 copy of the cache that grows by one row per token (dotc/shadow.py) instead
         # of PyTorch re-converting the whole cache every step. Same numbers, same calls.
         self.shadow = False
+        # prefill_shadow=True (prompt chunks, round 19, set by model_ops after check_prefill_shadow passes): the
+        # chunk's attention runs on the same per-request shadow, which then already holds the prompt when the
+        # request starts decoding
+        self.prefill_shadow = False
         self._sh = None
         self.heads, self.hd = heads, hd
         self.groups = heads // cfg.num_key_value_heads
@@ -167,7 +171,10 @@ class SegmentedForward:
         attn = layer.self_attn
         k, v = cache.update(self.k[i], self.v[i], attn.layer_idx)
         if self._sh is not None:
-            _shadow.attend(self._sh, i, self.q[i], k, v, self.attn_out[i], self.sf, self.groups)
+            if self.n == 1:
+                _shadow.attend(self._sh, i, self.q[i], k, v, self.attn_out[i], self.sf, self.groups)
+            else:
+                _shadow.attend_prefill(self._sh, i, self.q[i], k, v, mask, self.attn_out[i], self.sf, self.groups)
             return
         out, _ = self.attn_fn(attn, self.q[i], k, v, mask, dropout=0.0, scaling=attn.scaling,
                               sliding_window=attn.sliding_window, position_ids=self.pos, use_cache=True)
@@ -221,6 +228,8 @@ class SegmentedForward:
         self._sh = None
         if self.shadow and self.n == 1 and mask is None:
             self._sh = _shadow.get(cache, self.L, self.heads, self.hd, start + 1, self.device)
+        elif self.prefill_shadow and self.n > 1:
+            self._sh = _shadow.get(cache, self.L, self.heads, self.hd, start + self.n, self.device)
         for i in range(self.L - 1):
             self._attention(i, cache, mask)
             self._run_segment(i + 1)
@@ -357,4 +366,65 @@ def check_shadow(model, device, seg1: SegmentedForward, contexts=(1, 37, 130, 30
     finally:
         _shadow.EXTRA = old_extra
         seg1.shadow = old_flag
+        seg1._sh = None
+
+
+def check_prefill_shadow(model, device, segs: dict, seg1: SegmentedForward, contexts=(37, 130, 300, 700, 768),
+                         steps=8, seed=0):
+    """Round 19: bit-for-bit check of prompt-chunk attention on the shadow (shadow.attend_prefill) against the
+    plain transformers forward. segs: {chunk length: SegmentedForward} (128 and the partial lengths). For prompts
+    of several lengths every chunk's logits are compared (the first chunk takes PyTorch's is_causal path, later
+    ones transformers' mask); on one prompt the shadow is made stale after the first chunk (as after a copied
+    prefix), so the rebuild path runs too; then `steps` decodes continue on the same shadow (seg1, decode shadow
+    on). Prompts whose last chunk length has no graph are skipped. Returns (ok, reason)."""
+    from transformers import DynamicCache
+    if 128 not in segs or seg1 is None:
+        return False, "no chunk or decode graph"
+    if getattr(model.config, "_attn_implementation", None) != "sdpa":
+        return False, f"attention is {model.config._attn_implementation!r}, not sdpa"
+    vocab = model.config.vocab_size
+    g = torch.Generator().manual_seed(seed + 11)
+    old = {n: s.prefill_shadow for n, s in segs.items()}
+    old1 = seg1.shadow
+    tested = 0
+    try:
+        for ci, plen in enumerate(contexts):
+            if plen % 128 and plen % 128 not in segs:
+                continue
+            prompt = torch.randint(1, vocab, (plen,), generator=g).tolist()
+            ref = None
+            mine = DynamicCache(config=model.config)
+            setattr(mine, _shadow.HINT, plen + steps + (0 if ci % 2 else 200))
+            for s in range(0, plen, 128):
+                ids = prompt[s:s + 128]
+                out = model(input_ids=torch.tensor([ids], device=device), past_key_values=ref, use_cache=True)
+                ref = out.past_key_values
+                seg = segs[len(ids)]
+                seg.prefill_shadow = True
+                _, logits = seg.run(mine, ids, s)
+                if seg._sh is None and len(ids) > 1:
+                    return False, f"prefill shadow not used at context {plen} (budget too small?)"
+                if not torch.equal(logits, out.logits):
+                    return False, f"logits differ at context {plen}, chunk at {s}"
+                if ci == 2 and s == 0:                          # stale shadow: the next chunk rebuilds it
+                    sh = getattr(mine, _shadow.ATTR, None)
+                    if sh:
+                        sh.n = [0] * len(sh.n)
+            tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
+            seg1.shadow = True
+            for step in range(steps):
+                out = model(input_ids=tok, past_key_values=ref, use_cache=True)
+                ref = out.past_key_values
+                _, logits = seg1.run(mine, tok, mine.get_seq_length())
+                if not torch.equal(logits, out.logits):
+                    return False, f"decode logits differ after prefill at context {plen}, step {step}"
+                tok = out.logits[:, -1, :].argmax(-1, keepdim=True)
+            _shadow.release(mine)
+            tested += 1
+        return (tested > 0), ("ok" if tested else "no prompt length had graphs")
+    finally:
+        for n, s in segs.items():
+            s.prefill_shadow = old[n]
+            s._sh = None
+        seg1.shadow = old1
         seg1._sh = None

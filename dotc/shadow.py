@@ -106,15 +106,19 @@ def _alloc(layers, heads, hd, cap, device, old: DecodeShadow | None):
     return sh
 
 
+HINT = "_dotc_cap_hint"                     # final length of a request (prompt + outputs), set by the executor
+
+
 def get(cache, layers: int, heads: int, hd: int, length: int, device):
     """The shadow attached to this request's cache, created or grown to hold `length` tokens; None if the
-    budget does not allow it (the caller then uses the normal attention path)."""
+    budget does not allow it (the caller then uses the normal attention path). A new shadow is sized for the
+    request's final length when the executor left that hint on the cache, so prompt chunks never re-allocate."""
     sh = getattr(cache, ATTR, False)
     if sh is None:                          # refused earlier for this cache: stay on the normal path
         return None
     if sh and sh.cap >= length:
         return sh
-    cap = _round_up(max(length + EXTRA, int(length * 1.25)))
+    cap = _round_up(max(length + EXTRA, int(length * 1.25), getattr(cache, HINT, 0)))
     new = _alloc(layers, heads, hd, cap, device, sh or None)
     if new is None:
         STATS["refused"] += 1
@@ -158,6 +162,37 @@ def attend(sh: DecodeShadow, i: int, q, k, v, out, sf: float, groups: int) -> No
     """attend_f32, written into out ([1, 1, heads, hd], float16)."""
     o = attend_f32(sh, i, q, k, v, sf, groups)
     out.copy_(o.transpose(1, 2))       # float32 -> float16 rounding, the same conversion as .to(float16)
+
+
+def attend_prefill(sh: DecodeShadow, i: int, q, k, v, mask, out, sf: float, groups: int) -> None:
+    """Round 19: attention of a prompt chunk (q: [1, heads, n, hd], n > 1) on the shadow, the same operations
+    PyTorch's math attention runs (aten _scaled_dot_product_attention_math, after sdpa() turned a boolean mask
+    into 0 / -inf):
+        query = q.to(float32) * sf;  attn = query @ (K^T * sf);  attn += mask;  attn = _safe_softmax(attn)
+        out   = (attn @ V).to(float16)
+    mask: what transformers hands to sdpa. None with n > 1 means is_causal=True, for which PyTorch builds
+    ones(n, L).tril(). Only the chunk's new rows are added to the shadow (all rows if it is behind, e.g. after a
+    copied prefix or an eager chunk). out: [1, n, heads, hd] float16 (the layout transformers returns)."""
+    _, kvh, L, hd = k.shape
+    n = q.shape[2]
+    a = L - n if sh.n[i] == L - n else 0
+    m = L - a
+    sh.K[i:i + 1, :, a:L, :].view(1, kvh, groups, m, hd).copy_(k[:, :, a:L, :].unsqueeze(2).expand(1, kvh, groups, m, hd))
+    sh.K[i:i + 1, :, a:L, :].mul_(sf)
+    sh.V[i:i + 1, :, a:L, :].view(1, kvh, groups, m, hd).copy_(v[:, :, a:L, :].unsqueeze(2).expand(1, kvh, groups, m, hd))
+    sh.n[i] = L
+    query = q.to(torch.float32) * sf
+    attn = torch.matmul(query, sh.K[i:i + 1, :, :L, :].transpose(-2, -1))
+    if mask is None:
+        mask = torch.ones(n, L, dtype=torch.bool, device=q.device).tril()
+    if mask.dtype == torch.bool:
+        mask = torch.zeros(mask.shape, dtype=q.dtype, device=q.device).masked_fill_(mask.logical_not(), float("-inf"))
+    attn.add_(mask)
+    attn = _SAFE_SOFTMAX(attn, -1)
+    out.copy_(torch.matmul(attn, sh.V[i:i + 1, :, :L, :]).transpose(1, 2))
+
+
+_SAFE_SOFTMAX = getattr(torch, "_safe_softmax", None) or (lambda x, d: torch.softmax(x, d))
 
 
 def attend_staged(sh: DecodeShadow, i: int, L: int, row, query, o_out) -> None:

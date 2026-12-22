@@ -604,3 +604,24 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
 - Decision: multi-chunk products are not built into the engine. A lone long prompt's first token is bound by
   128-row products that are already as fast as cuBLAS runs them inside graphs, so B2/B4/B5/B11 are near their floor
   under exactness. Kept as research result: the exact split-K order (report material), tools and tests.
+
+## Round 19 (22 Dec): the T4-vs-simulator gap on B11, and prompt chunks on the shadow
+
+- Diagnosis on the T4 (`tools/diagnose_trace.py`, `results/diagnose_trace_log.txt`, Colab step 25): B11's slow
+  first token (196-211 ms in the round-16 strict run) did not come back: long request 159-162 ms, newcomer 49-52 ms,
+  as the simulator says (170 / 55). It was run-to-run variation, not a scheduling or engine fault.
+- The timelines show two real costs. (1) A chunk's time grows with its context: 23.3 ms at 256 tokens, 24.9, 26.5,
+  27.2 ms at 640 (B2, P4). PyTorch's math attention (no fused kernel takes grouped-query attention on a T4) converts
+  the whole cached K and V to float32, repeats them 2 -> 12 heads and scales K, for every chunk, exactly what round
+  10 removed for decodes. (2) A request's first chunk is 3-5 ms slower than its second (P4: 29.2 vs 25.2 ms for s1,
+  s2, s3; B5 31-34 ms), although its attention is the smallest.
+- Built (1): `shadow.attend_prefill`. A chunk's attention runs on the request's float32 shadow with the same
+  operations PyTorch's math path runs (scaled float32 query, product with K^T*sf, the mask added as 0 / -inf, the
+  is_causal case as ones(n, L).tril() like PyTorch, _safe_softmax, product with V, rounding to fp16). Only the new
+  rows are added (all rows when the shadow is behind: copied prefix, eager chunk). The executor passes the request's
+  final length (prompt + outputs, known at arrival), so the shadow is allocated once and the decode continues on it
+  (no rebuild at the first decode either). Start-up check `check_prefill_shadow` (every chunk's logits and 8
+  decodes after, on 5 prompt lengths incl. partial chunks and a stale shadow) or it stays off; `DOTC_PREFILL_SHADOW=0`.
+  CPU tests (math path forced): bit-exact in float32 and float16, negative control caught, whole engine exact with
+  every shadow allocated once. Expected: ~0.7 ms per 128 tokens of context per chunk, ~10 ms per 768-token prompt.
+- (2) is profiled in the same Colab step (`tools/probe_prefill_shadow.py`).

@@ -129,7 +129,7 @@ class SimExecutor:
     def _c(cache):
         return cache if isinstance(cache, _SimCache) else _SimCache(cache or ())
 
-    def prefill(self, cache, ids, final: bool = True):
+    def prefill(self, cache, ids, final: bool = True, cap_hint: int = 0):
         cache = self._c(cache)
         ctx = len(cache.toks)
         cache.toks = cache.toks + tuple(ids)

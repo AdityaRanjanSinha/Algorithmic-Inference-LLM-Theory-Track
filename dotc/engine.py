@@ -247,7 +247,8 @@ class Engine:
             self._collect(r, n, final)
             return
         self._flush()
-        r.cache, tok_h = self.ex.prefill(r.cache, r.prompt[r.pos:r.pos + n], final=final)
+        r.cache, tok_h = self.ex.prefill(r.cache, r.prompt[r.pos:r.pos + n], final=final,
+                                         cap_hint=len(r.prompt) + r.out_n)
         r.pos += n
         r.computed_chunks += 1
         self.counters["chunks"] += 1

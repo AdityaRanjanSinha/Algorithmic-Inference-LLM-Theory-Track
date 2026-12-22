@@ -11,7 +11,7 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 from bench.driver import WallClock, replay
 from dotc import shadow
 from dotc.engine import Engine
-from dotc.graphs import SegmentedForward, check_shadow
+from dotc.graphs import SegmentedForward, check_prefill_shadow, check_shadow
 from dotc.model_ops import RealExecutor
 from dotc.oracle import oracle_for_fixture
 from dotc.policy import TwoClockPolicy
@@ -60,3 +60,59 @@ def test_shadow_engine_exact_and_released():
             assert (created > 0) if budget > 1 else (created == 0 and shadow.STATS["refused"] > before["refused"])
             ex.seg1._sh = None
             assert shadow.live_bytes() == 0, shadow.live_bytes()
+
+
+def _segs(model, lengths):
+    segs = {n: SegmentedForward(model, n, "cpu", False) for n in lengths}
+    return segs
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float16])
+def test_prefill_shadow_bitwise_equal_to_transformers(dtype):
+    """Round 19: prompt chunks on the shadow (is_causal first chunk, masked later chunks, partial last chunk, a
+    stale shadow rebuilt, then decodes on the same shadow) equal the plain forward bit for bit."""
+    model = tiny_qwen(dtype, seed=4, vocab=700, hidden=256, layers=3, heads=8, kv=2, inter=512)
+    shadow.set_budget(2 ** 30)
+    with sdpa_kernel(SDPBackend.MATH):
+        seg1 = SegmentedForward(model, 1, "cpu", False)
+        segs = _segs(model, (128, 37, 2, 44, 60))
+        ok, why = check_prefill_shadow(model, "cpu", segs, seg1, contexts=(37, 130, 300, 300 + 128 - 84, 128))
+    assert ok, why
+    assert shadow.live_bytes() == 0
+
+
+def test_prefill_shadow_catches_a_difference():
+    """Negative control: a prefill shadow with a slightly different scale must fail."""
+    model = tiny_qwen(torch.float32, seed=4, vocab=700, hidden=256, layers=2, heads=8, kv=2, inter=512)
+    shadow.set_budget(2 ** 30)
+    with sdpa_kernel(SDPBackend.MATH):
+        seg1 = SegmentedForward(model, 1, "cpu", False)
+        segs = _segs(model, (128, 37))
+        segs[128].sf = segs[128].sf * (1 + 2 ** -20)
+        ok, why = check_prefill_shadow(model, "cpu", segs, seg1, contexts=(165,), steps=2)
+    assert not ok and "differ" in why
+
+
+def test_prefill_shadow_engine_exact_sized_once():
+    """Whole engine with prefill and decode shadows on: oracle tokens, every shadow sized once from the request's
+    final length (no re-allocation), all freed."""
+    model = tiny_qwen(torch.float32, seed=6, vocab=3000, hidden=256, layers=3, heads=8, kv=2, inter=512)
+    fx = random_fixture(13, vocab=3000, n=12, max_prompt=400, max_out=10, pressure=False)
+    with sdpa_kernel(SDPBackend.MATH):
+        want = oracle_for_fixture(model, "cpu", fx)
+        shadow.set_budget(2 ** 30)
+        before = dict(shadow.STATS)
+        ex = RealExecutor(model, "cpu", graphs=True)
+        ex.seg1.shadow = True
+        for sg in [ex.seg128, *ex.partial.values()]:
+            if sg is not None:
+                sg.prefill_shadow = True
+        got = replay(fx, Engine(ex, TwoClockPolicy()), WallClock())
+        assert got["token_ids"] == want
+        assert shadow.STATS["created"] > before["created"]
+        assert shadow.STATS["grown"] == before["grown"]
+        ex.seg1._sh = None
+        for sg in [ex.seg128, *ex.partial.values()]:
+            if sg is not None:
+                sg._sh = None
+        assert shadow.live_bytes() == 0, shadow.live_bytes()

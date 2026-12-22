@@ -1,0 +1,196 @@
+
+=== B11 (burst): a long request decoding, then one short newcomer
+simulator TTFT ms: r0 170.1, r1 55.3
+   slowest first token: r0 arrival 0.0 first token 170.1 -> TTFT 170.1 ms
+           0.3  step    0  admit      r0     {}
+          26.4  step    0  chunk      r0     {"n": 128}
+          53.2  step    0  chunk      r0     {"n": 128}
+          80.6  step    0  chunk      r0     {"n": 128}
+         108.6  step    0  chunk      r0     {"n": 128}
+         137.4  step    0  chunk      r0     {"n": 128}
+         170.1  step    0  chunk      r0     {"n": 128}
+         170.1  step    0  commit     r0     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+T4 run 1 TTFT ms: r0 159.1, r1 49.2
+   slowest first token: r0 arrival 0.0 first token 159.1 -> TTFT 159.1 ms
+           0.1  step    0  admit      r0     {}
+          25.1  step    0  chunk      r0     {"n": 128}
+          48.3  step    0  chunk      r0     {"n": 128}
+          73.9  step    0  chunk      r0     {"n": 128}
+         100.8  step    0  chunk      r0     {"n": 128}
+         128.0  step    0  chunk      r0     {"n": 128}
+         159.1  step    0  chunk      r0     {"n": 128}
+         159.1  step    0  commit     r0     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+          25.1  gpu chunk_nf  tokens  128 ctx   128    24.90 ms
+          48.2  gpu chunk_nf  tokens  128 ctx   256    23.06 ms
+          73.9  gpu chunk_nf  tokens  128 ctx   384    25.56 ms
+         100.7  gpu chunk_nf  tokens  128 ctx   512    26.74 ms
+         128.0  gpu chunk_nf  tokens  128 ctx   640    27.12 ms
+         159.1  gpu chunk     tokens  128 ctx   768    31.01 ms
+T4 run 2 TTFT ms: r0 161.2, r1 51.6
+T4 run 3 TTFT ms: r0 161.6, r1 52.1
+
+=== B2 (burst): one request, 768-token prompt (6 chunks)
+simulator TTFT ms: r0 170.1
+   slowest first token: r0 arrival 0.0 first token 170.1 -> TTFT 170.1 ms
+           0.3  step    0  admit      r0     {}
+          26.4  step    0  chunk      r0     {"n": 128}
+          53.2  step    0  chunk      r0     {"n": 128}
+          80.6  step    0  chunk      r0     {"n": 128}
+         108.6  step    0  chunk      r0     {"n": 128}
+         137.4  step    0  chunk      r0     {"n": 128}
+         170.1  step    0  chunk      r0     {"n": 128}
+         170.1  step    0  commit     r0     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+T4 run 1 TTFT ms: r0 160.6
+   slowest first token: r0 arrival 0.0 first token 160.6 -> TTFT 160.6 ms
+           0.3  step    0  admit      r0     {}
+          27.1  step    0  chunk      r0     {"n": 128}
+          50.5  step    0  chunk      r0     {"n": 128}
+          75.5  step    0  chunk      r0     {"n": 128}
+         102.1  step    0  chunk      r0     {"n": 128}
+         129.4  step    0  chunk      r0     {"n": 128}
+         160.8  step    0  chunk      r0     {"n": 128}
+         160.9  step    0  commit     r0     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+          27.0  gpu chunk_nf  tokens  128 ctx   128    26.58 ms
+          50.5  gpu chunk_nf  tokens  128 ctx   256    23.33 ms
+          75.5  gpu chunk_nf  tokens  128 ctx   384    24.94 ms
+         102.0  gpu chunk_nf  tokens  128 ctx   512    26.46 ms
+         129.4  gpu chunk_nf  tokens  128 ctx   640    27.23 ms
+         160.8  gpu chunk     tokens  128 ctx   768    31.32 ms
+T4 run 2 TTFT ms: r0 162.6
+T4 run 3 TTFT ms: r0 161.9
+
+=== P4 (pressure): 4 steady x 768 with only 12 outputs: start-up gap dominates
+simulator TTFT ms: s3 680.8, d0 660.8, s2 647.7, s1 614.7, s0 581.6
+   slowest first token: s3 arrival 0.0 first token 680.8 -> TTFT 680.8 ms
+           0.3  step    0  admit      s0     {}
+           0.3  step    0  admit      s1     {}
+           0.3  step    0  admit      s2     {}
+           0.3  step    0  admit      s3     {}
+          26.4  step    0  chunk      s0     {"n": 128}
+          53.2  step    0  chunk      s0     {"n": 128}
+          80.6  step    0  chunk      s0     {"n": 128}
+         108.6  step    0  chunk      s0     {"n": 128}
+         137.4  step    0  chunk      s0     {"n": 128}
+         163.5  step    0  chunk      s1     {"n": 128}
+         190.2  step    0  chunk      s1     {"n": 128}
+         217.6  step    0  chunk      s1     {"n": 128}
+         245.7  step    0  chunk      s1     {"n": 128}
+         274.4  step    0  chunk      s1     {"n": 128}
+         300.5  step    0  chunk      s2     {"n": 128}
+         327.3  step    0  chunk      s2     {"n": 128}
+         354.7  step    0  chunk      s2     {"n": 128}
+         382.7  step    0  chunk      s2     {"n": 128}
+         411.8  step    1  chunk      s2     {"n": 128}
+         437.9  step    1  chunk      s3     {"n": 128}
+         464.6  step    1  chunk      s3     {"n": 128}
+         492.0  step    1  chunk      s3     {"n": 128}
+         520.1  step    1  chunk      s3     {"n": 128}
+         548.8  step    1  chunk      s3     {"n": 128}
+         581.6  step    1  chunk      s0     {"n": 128}
+         581.6  step    1  commit     s0     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+         614.7  step    2  chunk      s1     {"n": 128}
+         614.7  step    2  commit     s1     {"n": 1, "why": "TTFT clock: oldest prefill"}
+         647.7  step    3  chunk      s2     {"n": 128}
+         647.7  step    3  commit     s2     {"n": 1, "why": "TTFT clock: oldest prefill"}
+         680.8  step    4  chunk      s3     {"n": 128}
+         680.8  step    4  commit     s3     {"n": 1, "why": "TTFT clock: oldest prefill"}
+T4 run 1 TTFT ms: s3 724.3, s2 662.3, s1 598.0, s0 565.7, d0 343.5
+   slowest first token: s3 arrival 0.0 first token 724.3 -> TTFT 724.3 ms
+           0.3  step    0  admit      s0     {}
+           0.3  step    0  admit      s1     {}
+           0.3  step    0  admit      s2     {}
+           0.3  step    0  admit      s3     {}
+          27.6  step    0  chunk      s0     {"n": 128}
+          51.0  step    0  chunk      s0     {"n": 128}
+          76.5  step    0  chunk      s0     {"n": 128}
+         103.3  step    0  chunk      s0     {"n": 128}
+         130.8  step    0  chunk      s0     {"n": 128}
+         160.2  step    0  chunk      s1     {"n": 128}
+         185.5  step    0  chunk      s1     {"n": 128}
+         211.6  step    0  chunk      s1     {"n": 128}
+         238.4  step    0  chunk      s1     {"n": 128}
+         266.0  step    0  chunk      s1     {"n": 128}
+         294.9  step    0  chunk      s2     {"n": 128}
+         319.7  step    0  chunk      s2     {"n": 128}
+         345.7  step    0  chunk      s2     {"n": 128}
+         373.1  step    0  chunk      s2     {"n": 128}
+         400.2  step    0  chunk      s2     {"n": 128}
+         429.4  step    1  chunk      s3     {"n": 128}
+         454.4  step    1  chunk      s3     {"n": 128}
+         480.1  step    1  chunk      s3     {"n": 128}
+         507.4  step    1  chunk      s3     {"n": 128}
+         534.8  step    1  chunk      s3     {"n": 128}
+         565.9  step    1  chunk      s0     {"n": 128}
+         566.0  step    1  commit     s0     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+         598.1  step    2  chunk      s1     {"n": 128}
+         598.2  step    2  commit     s1     {"n": 1, "why": "TTFT clock: oldest prefill"}
+         632.0  step    3  commit     s0     {"n": 2, "why": "starvation guard: junior overdue", "batch": 2}
+         632.1  step    3  commit     s1     {"n": 2, "why": "ride-along: joins the batched decode pass", "batch": 2}
+         662.5  step    3  chunk      s2     {"n": 128}
+         662.5  step    3  commit     s2     {"n": 1, "why": "TTFT clock: oldest prefill"}
+         694.9  step    4  commit     s0     {"n": 3, "why": "starvation guard: junior overdue", "batch": 3}
+         694.9  step    4  commit     s1     {"n": 3, "why": "starvation guard: junior overdue", "batch": 3}
+         694.9  step    4  commit     s2     {"n": 2, "why": "ride-along: joins the batched decode pass", "batch": 3}
+         724.5  step    4  chunk      s3     {"n": 128}
+         724.5  step    4  commit     s3     {"n": 1, "why": "TTFT clock: oldest prefill"}
+          27.6  gpu chunk_nf  tokens  128 ctx   128    26.82 ms
+          51.0  gpu chunk_nf  tokens  128 ctx   256    23.28 ms
+          76.5  gpu chunk_nf  tokens  128 ctx   384    25.31 ms
+         103.2  gpu chunk_nf  tokens  128 ctx   512    26.58 ms
+         130.8  gpu chunk_nf  tokens  128 ctx   640    27.40 ms
+         160.1  gpu chunk_nf  tokens  128 ctx   128    29.18 ms
+         185.5  gpu chunk_nf  tokens  128 ctx   256    25.23 ms
+         211.6  gpu chunk_nf  tokens  128 ctx   384    25.94 ms
+         238.4  gpu chunk_nf  tokens  128 ctx   512    26.62 ms
+         266.0  gpu chunk_nf  tokens  128 ctx   640    27.43 ms
+         294.9  gpu chunk_nf  tokens  128 ctx   128    28.77 ms
+         319.6  gpu chunk_nf  tokens  128 ctx   256    24.61 ms
+         345.7  gpu chunk_nf  tokens  128 ctx   384    25.87 ms
+         373.0  gpu chunk_nf  tokens  128 ctx   512    27.25 ms
+         400.2  gpu chunk_nf  tokens  128 ctx   640    26.97 ms
+         429.4  gpu chunk_nf  tokens  128 ctx   128    28.94 ms
+         454.4  gpu chunk_nf  tokens  128 ctx   256    24.86 ms
+         480.0  gpu chunk_nf  tokens  128 ctx   384    25.54 ms
+         507.4  gpu chunk_nf  tokens  128 ctx   512    27.21 ms
+         534.7  gpu chunk_nf  tokens  128 ctx   640    27.21 ms
+         565.9  gpu chunk     tokens  128 ctx   768    31.00 ms
+         598.1  gpu chunk     tokens  128 ctx   768    31.85 ms
+         631.9  gpu bdecode   tokens    2 ctx    -1    33.42 ms
+         662.4  gpu chunk     tokens  128 ctx   768    30.32 ms
+         694.8  gpu bdecode   tokens    3 ctx    -1    31.98 ms
+         724.4  gpu chunk     tokens  128 ctx   768    29.44 ms
+   worst gap 74.1 ms on s1: decode s2 (gap clock: protected stream); decode s3 (gap clock: protected stream); chunk d0 (128 tokens); decode s0 (gap clock: protected stream); decode s1 (gap clock: protected stream)
+T4 run 2 TTFT ms: s3 696.5, s2 665.2, s1 601.3, s0 569.5, d0 367.1
+   worst gap 111.6 ms on s0: decode s1 (ride-along: joins the batched decode pass); chunk s2 (128 tokens); chunk s3 (128 tokens); decode s0 (gap clock: protected stream)
+T4 run 3 TTFT ms: s3 689.5, s2 658.5, s1 595.3, s0 563.8, d0 343.2
+   worst gap 100.9 ms on s0: decode s1 (ride-along: joins the batched decode pass); chunk s2 (128 tokens); chunk s3 (128 tokens); decode s0 (gap clock: protected stream)
+
+=== B5 (burst): 12 isolated short requests, 400 ms apart: per-request fixed cost
+simulator TTFT ms: r8 76.7, r3 76.7, r4 76.7, r11 51.7, r1 51.7, r5 51.7
+   slowest first token: r8 arrival 3200.0 first token 3276.7 -> TTFT 76.7 ms
+        3200.3  step   16  admit      r8     {}
+        3226.4  step   16  chunk      r8     {"n": 128}
+        3253.2  step   16  chunk      r8     {"n": 128}
+        3276.7  step   16  chunk      r8     {"n": 44}
+        3276.7  step   16  commit     r8     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+T4 run 1 TTFT ms: r8 84.3, r4 72.5, r3 71.8, r11 71.4, r7 57.2, r5 51.7
+   slowest first token: r8 arrival 3200.0 first token 3284.3 -> TTFT 84.3 ms
+        3200.9  step   16  admit      r8     {}
+        3232.2  step   16  chunk      r8     {"n": 128}
+        3258.7  step   16  chunk      r8     {"n": 128}
+        3284.9  step   16  chunk      r8     {"n": 44}
+        3285.0  step   16  commit     r8     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+        3232.2  gpu chunk_nf  tokens  128 ctx   128    31.08 ms
+        3258.7  gpu chunk_nf  tokens  128 ctx   256    26.46 ms
+        3284.9  gpu chunk     tokens   44 ctx   300    26.06 ms
+T4 run 2 TTFT ms: r3 92.0, r4 79.1, r8 75.1, r1 74.2, r5 52.4, r7 52.1
+   slowest first token: r3 arrival 1200.0 first token 1292.0 -> TTFT 92.0 ms
+        1201.6  step    6  admit      r3     {}
+        1236.3  step    6  chunk      r3     {"n": 128}
+        1265.6  step    6  chunk      r3     {"n": 128}
+        1293.3  step    6  chunk      r3     {"n": 44}
+        1293.4  step    6  commit     r3     {"n": 1, "why": "TTFT clock: oldest prefill (within budget)"}
+        1236.3  gpu chunk_nf  tokens  128 ctx   128    34.53 ms
+        1265.6  gpu chunk_nf  tokens  128 ctx   256    29.20 ms
+        1293.3  gpu chunk     tokens   44 ctx   300    27.62 ms
+T4 run 3 TTFT ms: r3 73.7, r8 73.1, r4 71.9, r7 51.9, r1 50.3, r11 49.9
