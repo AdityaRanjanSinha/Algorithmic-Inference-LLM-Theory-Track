@@ -1,0 +1,199 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+/usr/local/lib/python3.13/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:16 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+q_proj     N=  1536 K= 1536 cuBLAS kernels by rows: 1: _half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx; 2: _75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>; 8: _75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>; 16: _75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>; 31: turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn; 32: turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn; 59: turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn; 64: turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn; 96: turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn; 127: turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn; 128: turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn; 256: turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn; 384: turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn; 768: ing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn
+   M=128 random: 0 of 184 variants exact; closest: r0_s2_m0_bk16_l0/epi0: 47995 bad, max diff 0.00781, r0_s2_m0_bk32_l0/epi0: 47995 bad, max diff 0.00781, r0_s2_m0_bk64_l0/epi0: 47995 bad, max diff 0.00781, r0_s2_m0_bk128_l0/epi0: 47995 bad, max diff 0.00781
+   M=128 order-revealing, all variants: closest r0_s1_m0_bk8_l0: 2326 bad, r0_s2_m0_bk16_l0: 2326 bad, r0_s2_m0_bk32_l0: 2326 bad, r0_s2_m0_bk64_l0: 2326 bad, r0_s2_m0_bk128_l0: 2326 bad
+   exact on every input and row count (128, 59, 16, 100, 127, 256, 768): none
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:27 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+k_proj     N=   256 K= 1536 cuBLAS kernels by rows: 1: ; 2: ; 8: half, __half, float, false, __half, __half, __half, true, tr; 16: half, __half, float, false, __half, __half, __half, true, tr; 31: half, __half, float, false, __half, __half, __half, true, tr; 32: half, __half, float, false, __half, __half, __half, true, tr; 59: half, __half, float, false, __half, __half, __half, true, tr; 64: half, __half, float, false, __half, __half, __half, true, tr; 96: oat, __half, float, false, __half, __half, __half, true, tru; 127: half, __half, float, false, __half, __half, __half, true, tr; 128: half, __half, float, false, __half, __half, __half, true, tr; 256: half, __half, float, false, __half, __half, __half, true, tr; 384: half, __half, float, false, __half, __half, __half, true, tr; 768: 
+   M=128 random: 0 of 184 variants exact; closest: r0_s1_m0_bk8_l0/epi1: 10592 bad, max diff 0.00781, r1_s1_m0_bk8_l0/epi1: 10592 bad, max diff 0.00781, r0_s2_m1_bk32_l0/epi1: 10598 bad, max diff 0.00781, r0_s2_m1_bk64_l0/epi1: 10598 bad, max diff 0.00781
+   M=128 order-revealing, all variants: closest r0_s1_m0_bk8_l0: 98 bad, r0_s2_m0_bk16_l0: 98 bad, r0_s2_m0_bk32_l0: 98 bad, r0_s2_m0_bk64_l0: 98 bad, r0_s2_m0_bk128_l0: 98 bad
+   exact on every input and row count (128, 59, 16, 100, 127, 256, 768): none
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+o_proj     N=  1536 K= 1536 cuBLAS kernels by rows: 1: ; 2: ; 8: ; 16: ; 31: ; 32: ; 59: ; 64: ; 96: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 127: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 128: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 256: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 384: ; 768: 
+   M=128 random: 0 of 92 variants exact; closest: r0_s2_m0_bk16_l0/epi0: 52653 bad, max diff 0.00391, r0_s2_m0_bk32_l0/epi0: 52653 bad, max diff 0.00391, r0_s2_m0_bk64_l0/epi0: 52653 bad, max diff 0.00391, r0_s2_m0_bk128_l0/epi0: 52653 bad, max diff 0.00391
+   M=128 order-revealing, all variants: closest r0_s1_m0_bk8_l0: 2326 bad, r0_s2_m0_bk16_l0: 2326 bad, r0_s2_m0_bk32_l0: 2326 bad, r0_s2_m0_bk64_l0: 2326 bad, r0_s2_m0_bk128_l0: 2326 bad
+   exact on every input and row count (128, 59, 16, 100, 127, 256, 768): none
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:28 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+gate_proj  N=  8960 K= 1536 cuBLAS kernels by rows: 1: ; 2: ; 8: ; 16: ; 31: ; 32: ; 59: ; 64: ; 96: ; 127: ; 128: ; 256: ; 384: ; 768: 
+   M=128 random: 2 of 92 variants exact; closest: r0_s1_m0_bk8_l0/epi0: 0 bad, max diff 0, r1_s1_m0_bk8_l0/epi0: 0 bad, max diff 0, r0_s2_m1_bk16_l0/epi0: 5880 bad, max diff 0.00391, r0_s2_m2_bk32_l0/epi0: 5880 bad, max diff 0.00391
+   M=128 order-revealing, all variants: closest r0_s1_m0_bk8_l0: 0 bad, r1_s1_m0_bk8_l0: 0 bad, r0_s2_m0_bk16_l0: 51 bad, r0_s2_m0_bk32_l0: 51 bad, r0_s2_m0_bk64_l0: 51 bad
+   exact on every input and row count (128, 59, 16, 100, 127, 256, 768): none
+   where the M=128 survivors fail: {"r0_s1_m0_bk8_l0/epi0": {"16:rand0.05": 692, "16:rand1": 738, "16:rand8": 785, "16:real": 562, "16:adv": 1}, "r1_s1_m0_bk8_l0/epi0": {"16:rand0.05": 692, "16:rand1": 738, "16:rand8": 785, "16:real": 562, "16:adv": 1}}
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:29 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+down_proj  N=  1536 K= 8960 cuBLAS kernels by rows: 1: ; 2: ; 8: ; 16: ; 31: turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn; 32: turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn; 59: turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn; 64: turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn; 96: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 127: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 128: turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn; 256: turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_tn; 384: ; 768: 
+   M=128 random: 0 of 86 variants exact; closest: r0_s2_m0_bk16_l0/epi0: 88084 bad, max diff 0.0156, r0_s2_m0_bk32_l0/epi0: 88084 bad, max diff 0.0156, r0_s2_m0_bk64_l0/epi0: 88084 bad, max diff 0.0156, r0_s2_m0_bk128_l0/epi0: 88084 bad, max diff 0.0156
+   M=128 order-revealing, all variants: closest r0_s1_m0_bk8_l0: 59 bad, r1_s1_m0_bk8_l0: 59 bad, r0_s2_m0_bk16_l0: 61 bad, r0_s2_m0_bk32_l0: 61 bad, r0_s2_m0_bk64_l0: 61 bad
+   exact on every input and row count (128, 59, 16, 100, 127, 256, 768): none
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:415] profiler_start
+USDT:2026-12-22 15:00:30 1695:1695 ActivityProfilerController.cpp:455] profiler_stop
+lm_head    N=151936 K= 1536 cuBLAS kernels by rows: 1: ; 2: ; 8: ; 16: ; 31: ; 32: ; 59: ; 64: ; 96: ; 127: ; 128: ; 256: ; 384: ; 768: 
+   M=128 random: 2 of 92 variants exact; closest: r0_s1_m0_bk8_l0/epi0: 0 bad, max diff 0, r1_s1_m0_bk8_l0/epi0: 0 bad, max diff 0, r0_s2_m1_bk16_l0/epi0: 98654 bad, max diff 0.00391, r0_s2_m2_bk32_l0/epi0: 98654 bad, max diff 0.00391
+   M=128 order-revealing, all variants: closest r0_s1_m0_bk8_l0: 0 bad, r1_s1_m0_bk8_l0: 0 bad, r0_s2_m0_bk16_l0: 51 bad, r0_s2_m0_bk32_l0: 51 bad, r0_s2_m0_bk64_l0: 51 bad
+   exact on every input and row count (128, 59, 16, 100, 127, 256, 768): none
+   where the M=128 survivors fail: {"r0_s1_m0_bk8_l0/epi0": {"59:rand0.05": 43268, "59:rand1": 46602, "59:rand8": 45642, "59:real": 36907, "59:adv": 42}, "r1_s1_m0_bk8_l0/epi0": {"59:rand0.05": 43268, "59:rand1": 46602, "59:rand8": 45642, "59:real": 36907, "59:adv": 42}}
+wrote results/tc_gemm_probe.json and .npz in 65.8 s
+VERDICT: own tensor-core kernel matches cuBLAS bit for bit on no shape

@@ -517,3 +517,48 @@ every variant on random, real and order-revealing inputs (two huge products of o
 Overfitting check in the same step: a T4 rehearsal on seeds 200-209, never used by any round. Prediction from the
 simulator before the run (round 15 pass table): Burst 18.69, Pressure 20.00 (off: 18.74 / 19.99); on seeds
 100-109 the simulator was 0.3 below the T4 on Burst.
+
+## Round 16 on the T4 (22 Dec, `results/tc_gemm_probe*`, `random_seed200_t4*`, `strict_r15_t4*`, Colab step 21)
+
+- Unseen seeds 200-209 (never used by any round), 3 runs each, all exact: 38.63/40, Burst 18.63, Pressure 20.00.
+  Prediction written before the run: Burst ~18.7, Pressure ~20.0 (simulator with the T4 cost tables: 18.82 /
+  20.00). No sign of overfitting to the seeds used for tuning. The two Burst traces short of full marks are lone
+  long prompts (seed 200: 2 requests, 512 tokens, 1.25x; seed 206: 1 request, 313 tokens, 1.38x).
+- Strict traces with round 15, all exact: Burst 16.04, Pressure 19.69 (round 14: 16.27 / 18.86). P4 1.20x -> 1.75x.
+  Weak Burst traces are still the lone long prompts (B2 1.29x, B4 1.40x, B5 1.58x, B11 1.14x).
+- Tensor-core probe: no variant exact everywhere, but a partial match and a clear diagnosis.
+  - gate (and so up) and the output head: the one-chain order (one float32 accumulator, 8-wide K steps in order,
+    bias added in float32 once) matches cuBLAS bit for bit at 128 rows and at 59-768 / 16-768 rows, on random,
+    real and order-revealing inputs. It fails only where cuBLAS switches kernel family (gate at 16 rows: wmma
+    16x16; head at 59 rows: 128x64 sliced).
+  - q, o, k, down: no variant matched. Their order-revealing answers (results/tc_gemm_probe.npz) show why: a pair of
+    huge products that cancel in one chain gives inf (q, o, down) or NaN (k) exactly when the two products fall in
+    different contiguous K slices. At 128 rows: q and o 2 slices of 768; down 5 slices of 1792; k 12 slices of 128.
+    At 256 rows q/o use 320-wide slices, down 896, k 256. So cuBLAS splits K ("split-K"), rounds each slice's
+    result to fp16, and combines: inf means the later slice adds onto the earlier slice's fp16 result inside the
+    kernel (serial split-K: +inf + finite = +inf); NaN means the fp16 partial results are summed afterwards (the
+    splitKreduce kernel seen in the profile: +inf + -inf). The probe variants only split inside float32, which is
+    why none matched.
+
+## Round 17 (22 Dec): our own fast kernel with cuBLAS's slices
+
+`dotc/tc_fast.py`: a tiled tensor-core kernel (block tile BM x BN rows of x and W, warp tile WM x WN, shared-memory
+K tiles of 32, next tile loaded while the current one is multiplied). Every output is computed as the same chain of
+HMMA.1688 steps as cuBLAS's 128-row kernels, cut into the same K slices (run-time `slice_k`); slice results are
+combined in registers by one of the candidate rules (serial fp16 with the bias in the first or last slice; reduce
+of fp16 or float32 partials with the bias at either end). Since an output's chain does not depend on how many rows
+are in the call, one call over n x 128 rows gives row for row what n 128-row cuBLAS calls give: several chunks of
+one or several prompts could share each product, exactly.
+
+CPU checks (`tests/test_tc_fast.py`, g++ with the same stand-in for the instruction as round 16): the kernel equals
+the round-16 one-chain kernel's slice sums combined by `tc_fast.combine`, bit for bit, for 3 tile configurations, 59
+and 130 rows, 1/3/4 slices (uneven last slice) and every rule; the rules give different bits (negative control;
+only bias-placement twins inside one float32 sum agree); all 8 tile configurations compile for sm_75 without
+register spills.
+
+`tools/probe_splitk.py` (Colab step 22): A. slice scan for every row count 2-128 and every shape in one call each
+(all products 1 except one cancelling pair per output column at neighbouring 8-steps; columns that differ from our
+one-chain kernel mark slice boundaries; checked on the CPU against the emulated kernel); B. which combine rule
+matches F.linear on random, real and order-revealing inputs at 21 row counts; C. our kernel's exactness at 128 rows
+and over 256-768 rows chunk by chunk, timed against cuBLAS for each tile configuration, with the total for 28
+layers' linears. It writes `results/tc_fast_plan.json` for the engine (round 18 if exact and faster).

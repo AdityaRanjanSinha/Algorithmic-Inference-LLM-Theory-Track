@@ -1,0 +1,664 @@
+{
+ "kernels": {
+  "q_proj": {
+   "1": [
+    "void gemv2T_kernel_val<int, int, __half, __half, __half, float, 128, 16, 4, 4, false, true, cublasGemvParamsEx"
+   ],
+   "2": [
+    "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tens"
+   ],
+   "8": [
+    "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tens"
+   ],
+   "16": [
+    "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_75_wmma_tens"
+   ],
+   "31": [
+    "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn"
+   ],
+   "32": [
+    "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn"
+   ],
+   "59": [
+    "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn"
+   ],
+   "64": [
+    "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn"
+   ],
+   "96": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn"
+   ],
+   "127": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn"
+   ],
+   "128": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn"
+   ],
+   "256": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn"
+   ],
+   "384": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn"
+   ],
+   "768": [
+    "turing_fp16_s1688gemm_fp16_128x256_ldg8_relu_f2f_stages_32x1_tn"
+   ]
+  },
+  "k_proj": {
+   "1": [],
+   "2": [],
+   "8": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "16": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "31": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "32": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "59": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "64": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "96": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, float, __half, float, false, __half, __half, __half, true, tru"
+   ],
+   "127": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "128": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "256": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "384": [
+    "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __half, float, false, __half, __half, __half, true, tr"
+   ],
+   "768": []
+  },
+  "o_proj": {
+   "1": [],
+   "2": [],
+   "8": [],
+   "16": [],
+   "31": [],
+   "32": [],
+   "59": [],
+   "64": [],
+   "96": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "127": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "128": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "256": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "384": [],
+   "768": []
+  },
+  "gate_proj": {
+   "1": [],
+   "2": [],
+   "8": [],
+   "16": [],
+   "31": [],
+   "32": [],
+   "59": [],
+   "64": [],
+   "96": [],
+   "127": [],
+   "128": [],
+   "256": [],
+   "384": [],
+   "768": []
+  },
+  "down_proj": {
+   "1": [],
+   "2": [],
+   "8": [],
+   "16": [],
+   "31": [
+    "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn"
+   ],
+   "32": [
+    "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn"
+   ],
+   "59": [
+    "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn"
+   ],
+   "64": [
+    "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn"
+   ],
+   "96": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "127": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "128": [
+    "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn"
+   ],
+   "256": [
+    "turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_tn"
+   ],
+   "384": [],
+   "768": []
+  },
+  "lm_head": {
+   "1": [],
+   "2": [],
+   "8": [],
+   "16": [],
+   "31": [],
+   "32": [],
+   "59": [],
+   "64": [],
+   "96": [],
+   "127": [],
+   "128": [],
+   "256": [],
+   "384": [],
+   "768": []
+  }
+ },
+ "shapes": {
+  "q_proj": {
+   "N": 1536,
+   "K": 1536,
+   "first_pass": {
+    "r0_s2_m0_bk16_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r0_s2_m0_bk32_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r0_s2_m0_bk64_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r0_s2_m0_bk128_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r1_s2_m0_bk16_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r1_s2_m0_bk32_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r1_s2_m0_bk64_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r1_s2_m0_bk128_l0/epi0": [
+     47995,
+     0.0078125
+    ],
+    "r0_s1_m0_bk8_l0/epi0": [
+     47997,
+     0.0078125
+    ],
+    "r1_s1_m0_bk8_l0/epi0": [
+     47997,
+     0.0078125
+    ],
+    "r0_s2_m2_bk16_l0/epi0": [
+     48001,
+     0.0078125
+    ],
+    "r1_s2_m2_bk16_l0/epi0": [
+     48001,
+     0.0078125
+    ]
+   },
+   "survivors": {},
+   "exact_everywhere": []
+  },
+  "k_proj": {
+   "N": 256,
+   "K": 1536,
+   "first_pass": {
+    "r0_s1_m0_bk8_l0/epi1": [
+     10592,
+     0.0078125
+    ],
+    "r1_s1_m0_bk8_l0/epi1": [
+     10592,
+     0.0078125
+    ],
+    "r0_s2_m1_bk32_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r0_s2_m1_bk64_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r0_s2_m1_bk128_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r0_s2_m2_bk64_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r0_s2_m2_bk128_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r1_s2_m1_bk32_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r1_s2_m1_bk64_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r1_s2_m1_bk128_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r1_s2_m2_bk64_l0/epi1": [
+     10598,
+     0.0078125
+    ],
+    "r1_s2_m2_bk128_l0/epi1": [
+     10598,
+     0.0078125
+    ]
+   },
+   "survivors": {},
+   "exact_everywhere": []
+  },
+  "o_proj": {
+   "N": 1536,
+   "K": 1536,
+   "first_pass": {
+    "r0_s2_m0_bk16_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r0_s2_m0_bk32_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r0_s2_m0_bk64_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r0_s2_m0_bk128_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r1_s2_m0_bk16_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r1_s2_m0_bk32_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r1_s2_m0_bk64_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r1_s2_m0_bk128_l0/epi0": [
+     52653,
+     0.00390625
+    ],
+    "r0_s4_m1_bk128_l0/epi0": [
+     52674,
+     0.00390625
+    ],
+    "r0_s4_m1_bk128_l1/epi0": [
+     52674,
+     0.00390625
+    ],
+    "r1_s4_m1_bk128_l0/epi0": [
+     52674,
+     0.00390625
+    ],
+    "r1_s4_m1_bk128_l1/epi0": [
+     52674,
+     0.00390625
+    ]
+   },
+   "survivors": {},
+   "exact_everywhere": []
+  },
+  "gate_proj": {
+   "N": 8960,
+   "K": 1536,
+   "first_pass": {
+    "r0_s1_m0_bk8_l0/epi0": [
+     0,
+     0.0
+    ],
+    "r1_s1_m0_bk8_l0/epi0": [
+     0,
+     0.0
+    ],
+    "r0_s2_m1_bk16_l0/epi0": [
+     5880,
+     0.00390625
+    ],
+    "r0_s2_m2_bk32_l0/epi0": [
+     5880,
+     0.00390625
+    ],
+    "r1_s2_m1_bk16_l0/epi0": [
+     5880,
+     0.00390625
+    ],
+    "r1_s2_m2_bk32_l0/epi0": [
+     5880,
+     0.00390625
+    ],
+    "r0_s2_m2_bk16_l0/epi0": [
+     5912,
+     0.00390625
+    ],
+    "r1_s2_m2_bk16_l0/epi0": [
+     5912,
+     0.00390625
+    ],
+    "r0_s2_m1_bk64_l0/epi0": [
+     5921,
+     0.00390625
+    ],
+    "r0_s2_m2_bk128_l0/epi0": [
+     5921,
+     0.00390625
+    ],
+    "r1_s2_m1_bk64_l0/epi0": [
+     5921,
+     0.00390625
+    ],
+    "r1_s2_m2_bk128_l0/epi0": [
+     5921,
+     0.00390625
+    ]
+   },
+   "survivors": {
+    "r0_s1_m0_bk8_l0/epi0": {
+     "128:rand0.05": 0,
+     "128:rand1": 0,
+     "128:rand8": 0,
+     "128:real": 0,
+     "128:adv": 0,
+     "59:rand0.05": 0,
+     "59:rand1": 0,
+     "59:rand8": 0,
+     "59:real": 0,
+     "59:adv": 0,
+     "16:rand0.05": 692,
+     "16:rand1": 738,
+     "16:rand8": 785,
+     "16:real": 562,
+     "16:adv": 1,
+     "100:rand0.05": 0,
+     "100:rand1": 0,
+     "100:rand8": 0,
+     "100:real": 0,
+     "100:adv": 0,
+     "127:rand0.05": 0,
+     "127:rand1": 0,
+     "127:rand8": 0,
+     "127:real": 0,
+     "127:adv": 0,
+     "256:rand0.05": 0,
+     "256:rand1": 0,
+     "256:rand8": 0,
+     "256:real": 0,
+     "256:adv": 0,
+     "768:rand0.05": 0,
+     "768:rand1": 0,
+     "768:rand8": 0,
+     "768:real": 0,
+     "768:adv": 0
+    },
+    "r1_s1_m0_bk8_l0/epi0": {
+     "128:rand0.05": 0,
+     "128:rand1": 0,
+     "128:rand8": 0,
+     "128:real": 0,
+     "128:adv": 0,
+     "59:rand0.05": 0,
+     "59:rand1": 0,
+     "59:rand8": 0,
+     "59:real": 0,
+     "59:adv": 0,
+     "16:rand0.05": 692,
+     "16:rand1": 738,
+     "16:rand8": 785,
+     "16:real": 562,
+     "16:adv": 1,
+     "100:rand0.05": 0,
+     "100:rand1": 0,
+     "100:rand8": 0,
+     "100:real": 0,
+     "100:adv": 0,
+     "127:rand0.05": 0,
+     "127:rand1": 0,
+     "127:rand8": 0,
+     "127:real": 0,
+     "127:adv": 0,
+     "256:rand0.05": 0,
+     "256:rand1": 0,
+     "256:rand8": 0,
+     "256:real": 0,
+     "256:adv": 0,
+     "768:rand0.05": 0,
+     "768:rand1": 0,
+     "768:rand8": 0,
+     "768:real": 0,
+     "768:adv": 0
+    }
+   },
+   "exact_everywhere": []
+  },
+  "down_proj": {
+   "N": 1536,
+   "K": 8960,
+   "first_pass": {
+    "r0_s2_m0_bk16_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r0_s2_m0_bk32_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r0_s2_m0_bk64_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r0_s2_m0_bk128_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r1_s2_m0_bk16_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r1_s2_m0_bk32_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r1_s2_m0_bk64_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r1_s2_m0_bk128_l0/epi0": [
+     88084,
+     0.015625
+    ],
+    "r0_s2_m1_bk16_l0/epi0": [
+     88099,
+     0.015625
+    ],
+    "r0_s2_m2_bk32_l0/epi0": [
+     88099,
+     0.015625
+    ],
+    "r1_s2_m1_bk16_l0/epi0": [
+     88099,
+     0.015625
+    ],
+    "r1_s2_m2_bk32_l0/epi0": [
+     88099,
+     0.015625
+    ]
+   },
+   "survivors": {},
+   "exact_everywhere": []
+  },
+  "lm_head": {
+   "N": 151936,
+   "K": 1536,
+   "first_pass": {
+    "r0_s1_m0_bk8_l0/epi0": [
+     0,
+     0.0
+    ],
+    "r1_s1_m0_bk8_l0/epi0": [
+     0,
+     0.0
+    ],
+    "r0_s2_m1_bk16_l0/epi0": [
+     98654,
+     0.00390625
+    ],
+    "r0_s2_m2_bk32_l0/epi0": [
+     98654,
+     0.00390625
+    ],
+    "r1_s2_m1_bk16_l0/epi0": [
+     98654,
+     0.00390625
+    ],
+    "r1_s2_m2_bk32_l0/epi0": [
+     98654,
+     0.00390625
+    ],
+    "r0_s2_m2_bk16_l0/epi0": [
+     98710,
+     0.00390625
+    ],
+    "r1_s2_m2_bk16_l0/epi0": [
+     98710,
+     0.00390625
+    ],
+    "r0_s2_m1_bk32_l0/epi0": [
+     99025,
+     0.00390625
+    ],
+    "r0_s2_m2_bk64_l0/epi0": [
+     99025,
+     0.00390625
+    ],
+    "r1_s2_m1_bk32_l0/epi0": [
+     99025,
+     0.00390625
+    ],
+    "r1_s2_m2_bk64_l0/epi0": [
+     99025,
+     0.00390625
+    ]
+   },
+   "survivors": {
+    "r0_s1_m0_bk8_l0/epi0": {
+     "128:rand0.05": 0,
+     "128:rand1": 0,
+     "128:rand8": 0,
+     "128:real": 0,
+     "128:adv": 0,
+     "59:rand0.05": 43268,
+     "59:rand1": 46602,
+     "59:rand8": 45642,
+     "59:real": 36907,
+     "59:adv": 42,
+     "16:rand0.05": 0,
+     "16:rand1": 0,
+     "16:rand8": 0,
+     "16:real": 0,
+     "16:adv": 0,
+     "100:rand0.05": 0,
+     "100:rand1": 0,
+     "100:rand8": 0,
+     "100:real": 0,
+     "100:adv": 0,
+     "127:rand0.05": 0,
+     "127:rand1": 0,
+     "127:rand8": 0,
+     "127:real": 0,
+     "127:adv": 0,
+     "256:rand0.05": 0,
+     "256:rand1": 0,
+     "256:rand8": 0,
+     "256:real": 0,
+     "256:adv": 0,
+     "768:rand0.05": 0,
+     "768:rand1": 0,
+     "768:rand8": 0,
+     "768:real": 0,
+     "768:adv": 0
+    },
+    "r1_s1_m0_bk8_l0/epi0": {
+     "128:rand0.05": 0,
+     "128:rand1": 0,
+     "128:rand8": 0,
+     "128:real": 0,
+     "128:adv": 0,
+     "59:rand0.05": 43268,
+     "59:rand1": 46602,
+     "59:rand8": 45642,
+     "59:real": 36907,
+     "59:adv": 42,
+     "16:rand0.05": 0,
+     "16:rand1": 0,
+     "16:rand8": 0,
+     "16:real": 0,
+     "16:adv": 0,
+     "100:rand0.05": 0,
+     "100:rand1": 0,
+     "100:rand8": 0,
+     "100:real": 0,
+     "100:adv": 0,
+     "127:rand0.05": 0,
+     "127:rand1": 0,
+     "127:rand8": 0,
+     "127:real": 0,
+     "127:adv": 0,
+     "256:rand0.05": 0,
+     "256:rand1": 0,
+     "256:rand8": 0,
+     "256:real": 0,
+     "256:adv": 0,
+     "768:rand0.05": 0,
+     "768:rand1": 0,
+     "768:rand8": 0,
+     "768:real": 0,
+     "768:adv": 0
+    }
+   },
+   "exact_everywhere": []
+  }
+ },
+ "seconds": 65.8,
+ "torch": "2.12.0+cu126"
+}
