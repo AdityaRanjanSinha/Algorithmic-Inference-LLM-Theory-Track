@@ -289,6 +289,14 @@ Details: `docs/research-what-is-left.md` (sections "Round 22" to "Round 23 on th
   `stop_all()` 0.48 ms. Remaining exposure to declare: up to 2 s of one sleeping block after our last step.
 - **Not changed:** lone long prompts arriving back to back (B2: no idle gap) stay at their floor.
 
+### Final sweep on the final code (23 Dec, Colab step 34, GitHub 7bf3a12): engine frozen
+All 27 stricter traces (`results/strict_final_t4*`) and never-seen seeds 500-504 (`results/random_seed500_t4*`),
+every run exact. Strict: **Burst 18.70/20** over 15 traces, **Pressure 20.00/20** over 12 (in step 20 / round 15:
+B 16.27, P 18.86). Seeds 500-504: **40.00/40**. Below 20: B2 13.33 (one 768-token request alone, 1.33x), B11 13.30
+(the same plus a short newcomer later), B5 16.12 (isolated 33-300-token requests), B4 18.27, B15 19.44: all lone
+requests, at the floor of about 24 ms of exact cuBLAS products per 128-token chunk vs the baseline's ~37 ms chunk.
+Smallest margins above full marks: P4 2.07x, B1 2.27x, B14 2.46x, B3 2.55x. Peak memory 6.5-9.8 GB.
+
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
 |---|---|---|

@@ -1,0 +1,34 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+CUDA graphs: {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 17.81, 'chunk': 28.66, 'chunk_nf': 23.59}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 19.63, 3: 22.72, 4: 24.14, 5: 29.6, 6: 31.76, 7: 33.42, 8: 37.85}, 'bdecode_single_ms': 16.7, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 19.2, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 27.3, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4060, 'build_s': {'core': 7.3, 'first': 7.3, 'shadow': 16.5, 'calibrate': 16.8, 'bdecode': 36.0, 'partial': 63.3, 'prefill_shadow': 63.3}, 'captured': True, 'enabled': True, 'keepwarm': True, 'keepwarm_note': 'on, stops itself after 2 s'}
+[ 1/27] B1   burst    p95_ttft_ms     37.0 ->     16.3 ms (2.27x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.03x)  peak 6540 MiB  [0s]  one request, one-token prompt, one output
+[ 2/27] B2   burst    p95_ttft_ms    209.7 ->    157.4 ms (1.33x) = 13.33/20 ok             exact 1.000  sim 13.38 (1.34x)  peak 6819 MiB  [14s]  one request, 768-token prompt (6 chunks)
+[ 3/27] B3   burst    p95_ttft_ms    112.8 ->     44.3 ms (2.55x) = 20.00/20 ok             exact 1.000  sim 16.51 (1.65x)  peak 6544 MiB  [2s]  one request, 129 tokens (1 full + 1-token chunk)
+[ 4/27] B4   burst    p95_ttft_ms    295.2 ->    161.6 ms (1.83x) = 18.27/20 ok             exact 1.000  sim 13.38 (1.34x)  peak 6635 MiB  [28s]  7 isolated 768-token requests, 700 ms apart, 1 output: no overlap, pure prefill speed
+[ 5/27] B5   burst    p95_ttft_ms    117.2 ->     72.7 ms (1.61x) = 16.12/20 ok             exact 1.000  sim 14.21 (1.42x)  peak 6636 MiB  [28s]  12 isolated short requests, 400 ms apart: per-request fixed cost
+[ 6/27] B6   burst    p95_ttft_ms  48557.7 ->  12528.3 ms (3.88x) = 20.00/20 ok             exact 1.000  sim 19.98 (2.00x)  peak 9773 MiB  [298s]  24 x 768 tokens at once, 64 outputs: 16 queued behind 8 slots
+[ 7/27] B7   burst    p95_ttft_ms  39728.8 ->   5917.7 ms (6.71x) = 20.00/20 ok             exact 1.000  sim 19.05 (1.90x)  peak 6833 MiB  [257s]  24 one-token prompts at once, 64 outputs: decode-bound
+[ 8/27] B8   burst    p95_ttft_ms  49715.5 ->   1367.3 ms (36.36x) = 20.00/20 ok             exact 1.000  sim 20.00 (35.59x)  peak 6819 MiB  [260s]  24 identical 768-token prompts at once
+[ 9/27] B9   burst    p95_ttft_ms  18938.3 ->   2378.5 ms (7.96x) = 20.00/20 ok             exact 1.000  sim 20.00 (3.00x)  peak 9251 MiB  [102s]  16 near-matches: same 700-token prefix, different non-aligned tails
+[10/27] B10  burst    p95_ttft_ms  41803.8 ->   5594.7 ms (7.47x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.23x)  peak 8829 MiB  [287s]  24 requests every 200 ms, 64 outputs: newcomers keep landing among running streams
+[11/27] B11  burst    p95_ttft_ms    227.8 ->    171.3 ms (1.33x) = 13.30/20 ok             exact 1.000  sim 13.38 (1.34x)  peak 6860 MiB  [15s]  a long request decoding, then one short newcomer
+[12/27] B12  burst    p95_ttft_ms  16865.7 ->   3618.8 ms (4.66x) = 20.00/20 ok             exact 1.000  sim 20.00 (4.29x)  peak 9379 MiB  [113s]  9 long requests at once: the 9th waits for a slot and is the p95
+[13/27] B13  burst    p95_ttft_ms  15711.4 ->   1770.5 ms (8.87x) = 20.00/20 ok             exact 1.000  sim 20.00 (4.23x)  peak 8368 MiB  [133s]  three waves of 8 at 0, 2500, 5000 ms
+[14/27] B14  burst    p95_ttft_ms    388.4 ->    157.9 ms (2.46x) = 20.00/20 ok             exact 1.000  sim 20.00 (3.70x)  peak 6728 MiB  [45s]  4 non-aligned 127-token prompts, 5 ms apart
+[15/27] B15  burst    p95_ttft_ms    325.7 ->    167.6 ms (1.94x) = 19.44/20 ok             exact 1.000  sim 17.50 (1.75x)  peak 6859 MiB  [15s]  one long prompt, then one-token prompts that each want 1 token
+[16/27] P1   pressure p95_worst_gap_ms    433.2 ->    110.3 ms (3.93x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.55x)  peak 9774 MiB  [298s]  4 steady x 768 + 20 delayed x 768 at offset 0 (maximum load)
+[17/27] P2   pressure p95_worst_gap_ms    190.2 ->     68.3 ms (2.78x) = 20.00/20 ok             exact 1.000  sim 17.24 (1.72x)  peak 6986 MiB  [12s]  4 steady one-token prompts, 12 outputs, one long newcomer
+[18/27] P3   pressure p95_worst_gap_ms    424.5 ->     79.4 ms (5.35x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.55x)  peak 6988 MiB  [259s]  20 short newcomers at once: they become streams next to the steady ones
+[19/27] P4   pressure p95_worst_gap_ms    124.3 ->     59.9 ms (2.07x) = 20.00/20 ok             exact 1.000  sim  9.57 (0.96x)  peak 7554 MiB  [19s]  4 steady x 768 with only 12 outputs: start-up gap dominates
+[20/27] P5   pressure p95_worst_gap_ms    238.2 ->     79.4 ms (3.00x) = 20.00/20 ok             exact 1.000  sim 16.21 (1.62x)  peak 7531 MiB  [56s]  isolated long newcomers, one output each
+[21/27] P6   pressure p95_worst_gap_ms    347.9 ->     58.7 ms (5.93x) = 20.00/20 ok             exact 1.000  sim 20.00 (5.08x)  peak 7062 MiB  [44s]  identical steady prompts, newcomers share their prefix
+[22/27] P7   pressure p95_worst_gap_ms    423.6 ->    111.8 ms (3.79x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.51x)  peak 8314 MiB  [197s]  20 newcomers spread over 5 s
+[23/27] P8   pressure p95_worst_gap_ms    238.2 ->     81.2 ms (2.93x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.19x)  peak 7720 MiB  [42s]  steady streams of very different lengths
+[24/27] P9   pressure p95_worst_gap_ms    422.5 ->     88.9 ms (4.75x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.52x)  peak 9114 MiB  [83s]  4 steady x 768 + 8 long newcomers at offset 0
+[25/27] P10  pressure p95_worst_gap_ms    433.2 ->     78.4 ms (5.53x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.68x)  peak 8003 MiB  [66s]  the public shape (sanity check)
+[26/27] P11  pressure p95_worst_gap_ms    230.7 ->     68.6 ms (3.36x) = 20.00/20 ok             exact 1.000  sim 19.94 (1.99x)  peak 6668 MiB  [44s]  minimal: one one-token newcomer; steady rounds alone
+[27/27] P12  pressure p95_worst_gap_ms    419.9 ->     78.5 ms (5.35x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.57x)  peak 7267 MiB  [266s]  a 129-token newcomer every 200 ms, all streaming 64 tokens
+
+=== summary (2985s) ===
+burst    mean 18.70/20 over 15 traces (simulator 17.83); all exact: True; max optimized peak 9773 MiB
+pressure mean 20.00/20 over 12 traces (simulator 18.58); all exact: True; max optimized peak 9774 MiB
+wrote results/strict_final_t4.json
