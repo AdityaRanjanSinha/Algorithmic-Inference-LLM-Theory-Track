@@ -20,15 +20,15 @@ Say: "exact 4/4 and 6/6; these are the commit timestamps the driver recorded ins
 
 **Minute 2-5, one decision + one timestamp.** Suggested pair (you know it best, and it is new):
 - *Decision* (`dotc/policy.py`, `TwoClockPolicy.plan`): the gap clock first gives every protected stream its decode
-  (stage 1), then prefill chunks run only while `fits()` says the longest-waiting protected stream still gets its next
-  token within the budget G = (one decode per protected stream) + (one chunk) (lines ~146-152). Point at the line
-  that adds `own` (that stream's own decode): without it, one extra decode slipped into a round that already had a
-  chunk.
-- *Timestamp*: in the Pressure output, the "worst steady gap ... what ran in between" list. Read it aloud: "between
-  s3's two tokens the engine ran the newcomer's chunk (one 128-token chunk) and one decode of each of the four steady
-  streams, nothing else, so the gap is about c + 4d = 30 + 4 x 19 ms."
-  On the baseline the same gap holds 4 slower decodes, a chunk, and the newcomers' decodes as they start streaming,
-  which is why it grows to ~380 ms.
+  (stage 1; the decodes are collected into one batched pass), then prefill chunks run only while `fits()` says the
+  longest-waiting protected stream still gets its next token within the budget G = (one protected decode round) +
+  (one chunk). Point at the line in `fits()` that adds `own` (that stream's own decode): without it, one extra
+  decode slipped into a round that already had a chunk.
+- *Timestamp*: in the Pressure output, the "worst steady gap ... what ran in between" list. Read it aloud, e.g.
+  "between s3's two tokens the engine ran one 128-token chunk of a newcomer (TTFT clock) and one batched decode pass
+  that gave all four steady streams their next token (gap clock) with the newcomers riding along: one chunk plus
+  one pass, about 30 + 50 ms." In the practice run (trial 1) that gap was 86.7 ms; the baseline's worst gap is ~416
+  ms because it decodes each stream in its own ~36 ms forward.
 
 Backup pairs if they ask for something else:
 - *Prefix reuse* (`dotc/engine.py`, `_follow_or_jump`): counter `reused_prompt_tokens` / `copied_tokens` in the
