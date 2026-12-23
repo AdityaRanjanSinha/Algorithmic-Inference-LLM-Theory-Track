@@ -36,7 +36,7 @@ ablation 90.4; Pressure TTFT 12,070 -> 2,747 (ablation 2,895); makespan Burst 11
 -> 3,461 (3,555); peak 8,043 / 8,224 MiB; all 18 runs exact; keep-warm on (`idle_waits` 1 per run). The table
 below (36e5a50) is the earlier run, before the cohort fix and keep-warm.
 
-### Earlier public pair (23 Dec, Colab step 24, GitHub 36e5a50): `results/practice.json`
+### Earlier public pair (23 Dec, Colab step 24, GitHub 36e5a50) (file replaced by the re-run above)
 Medians of 3 runs, all 18 runs exact (`results/practice_log.txt`). Round-10 files moved to `results/round10/`.
 
 | Public trace | Baseline | Ablation (baseline policy + our engine) | Optimized |
