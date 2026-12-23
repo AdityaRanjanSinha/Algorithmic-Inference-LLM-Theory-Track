@@ -187,8 +187,28 @@ Full details and every number: `docs/research-what-is-left.md` (sections "Round 
   matched. **Limit found:** inside a CUDA graph, even cuBLAS over 6 chunks at once is only 1.21x faster than chunk
   by chunk, and our kernel reaches 0.73x of cuBLAS, so it is not used. A lone long prompt's first token is bound
   by 128-row products that already run near cuBLAS's best (B2/B4/B11 stay at ~1.1-1.6x).
-- **Code to submit:** current `main` (round 15 engine; rounds 16-18 are probes and tools, not used by the engine).
-  Final public-pair numbers for this code: Colab step 24 (`results/practice.json`).
+- **Code to submit:** current `main`. Final public-pair numbers for this code: Colab step 24 (`results/practice.json`),
+  to be re-run on the final code.
+
+### Rounds 19-21 (22-23 Dec): start-up limits, official canary, and the lone-prompt floor
+Details: `docs/research-what-is-left.md` (sections "Round 19" to "Round 21 on the T4").
+- **Host rules (22 Dec):** setup 300 s, engine initialisation 120 s, warmup 90 s, fresh worker per trace. Our start-up
+  was reordered so the optional partial-chunk graphs come last and stop at 75 s; T4: initialisation 63-72 s
+  (`results/startup_check*`).
+- **Official Qwen canary:** PASS on the T4, through both the plain oracle and our engine ([16, 13, 220, 16];
+  `tests/official-qwen-canary.json`, `tools/check_startup.py`).
+- **Kept:** output head on the last 16 rows only, where cuBLAS gives the same bits (checked for each of the 64
+  lengths 65-128 at start-up; last chunk 29.8 vs 33.0 ms); pass-time learning clamped so one slow pass cannot mislead
+  the scheduler (strict P4 1.11x -> 1.70x).
+- **Tried, exact, no gain, switched off:** prompt-chunk attention on the float32 shadow (failed its own start-up bit
+  check: later chunks use PyTorch's memory-efficient kernel, not the math path; the check switched it off by itself);
+  first chunk as one graph; filling the decode shadow during the prompt (both 0 ms on the T4,
+  `results/round20_probe*`).
+- **Limit, measured three ways:** a lone 768-token prompt costs ~160 ms to its first token on the T4 whatever the
+  arrangement: merging rows at most 1.21x and inexact (round 18), several chunks of the prompt running at once on
+  separate CUDA streams, every kernel unchanged and exact, 0.96-1.03x (round 21, `results/wavefront_probe*`), decode
+  beside a chunk 2.1% (round 8). So lone long prompts stay at ~1.3-1.5x of the baseline (13-15 of 20).
+- **Never-seen random traces, seeds 300-304:** 40.00/40, all exact (`results/random_seed300_t4*`).
 
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
@@ -196,7 +216,7 @@ Full details and every number: `docs/research-what-is-left.md` (sections "Round 
 | Rerunnable submission | The one command and what it writes | README "Reproduce"; `python bench/run_practice.py --out results/practice.json` |
 | Controlled comparison | Baseline / optimized / ablation on both workloads; ablation = same engine, reuse and graphs, only the scheduler swapped for the reference one | `results/practice.json` `summary`; `submission.py` (variant switch) |
 | Measurement to mechanism | One measured difference + the trace/counter + the code line | `decision_strip.png` and `decision_trace.pressure.optimized` around the worst gap; `dotc/policy.py` `fits`; or Burst `slot clock` commits + `admit` events vs the ablation's trace |
-| Limits and interpretation | A real limit or regression and its cause | Pressure floors: one chunk + 4 decodes, and the start-up gap 3 chunks + 1 decode (single-newcomer traces at 1.87x); start-up gap 3c + d; GPU clock drop after 1 s idle (+38% on the first prefill, `results/idle_probe.json`); memory (peak 9.5-10.7 GB vs 3.1 GB: graph pool + decode shadows); pipelined readback and two CUDA streams measured and rejected (`results/concurrency_probe.json`, 2.1%); batching / speculation flip 5-9 of 192 prompts (`results/exactness_probe.json`) |
+| Limits and interpretation | A real limit or regression and its cause | Lone long prompt ~160 ms whatever the arrangement (rounds 18 and 21, `results/wavefront_probe*`); P4 regression from a learned pass cost and its fix (`results/strict_r19_t4*` vs `strict_r20_t4*`); Pressure floors: one chunk + 4 decodes, and the start-up gap 3 chunks + 1 decode (single-newcomer traces at 1.87x); start-up gap 3c + d; GPU clock drop after 1 s idle (+38% on the first prefill, `results/idle_probe.json`); memory (peak 9.5-10.7 GB vs 3.1 GB: graph pool + decode shadows); pipelined readback and two CUDA streams measured and rejected (`results/concurrency_probe.json`, 2.1%); batching / speculation flip 5-9 of 192 prompts (`results/exactness_probe.json`) |
 
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst.optimized`; older files: `decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
