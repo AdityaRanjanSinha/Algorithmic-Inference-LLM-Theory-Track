@@ -1,13 +1,14 @@
-graph build + self-check: 67.7 s -> {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 17.9, 'chunk': 28.86, 'chunk_nf': 24.07}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.18, 3: 23.78, 4: 29.41, 5: 37.45, 6: 42.75, 7: 48.64, 8: 53.98}, 'bdecode_single_ms': 16.93, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 21.8, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 31.2, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4060, 'build_s': {'core': 4.0, 'first': 4.0, 'shadow': 14.4, 'calibrate': 14.7, 'bdecode': 36.5, 'partial': 67.7, 'prefill_shadow': 67.7}, 'captured': True, 'enabled': True}
-plain transformers   decode  40.41 ms   128-token chunk  39.01 ms
-piecewise graphs     decode  17.26 ms   128-token chunk  29.64 ms   chunk inside a prompt (output head skipped)  29.30 ms
-merged kernels ON : decode  20.52 ms   chunk  28.36 ms   inner chunk  26.66 ms
-merged kernels OFF: decode  21.92 ms   chunk  31.30 ms   inner chunk  30.03 ms   (same graphs, alternating, context ~520-580)
-decode attention shadow, decode time by context: ~128: ON  17.81 / OFF  18.58 ms;  ~512: ON  18.48 / OFF  20.62 ms;  ~1024: ON  19.13 / OFF  23.02 ms
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+graph build + self-check: 64.6 s -> {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 17.73, 'chunk': 27.85, 'chunk_nf': 23.39}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 19.57, 3: 22.56, 4: 24.0, 5: 29.4, 6: 31.34, 7: 34.01, 8: 37.27}, 'bdecode_single_ms': 16.63, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 20.4, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 27.8, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4060, 'build_s': {'core': 7.1, 'first': 7.1, 'shadow': 16.0, 'calibrate': 16.3, 'bdecode': 36.7, 'partial': 64.6, 'prefill_shadow': 64.6}, 'captured': True, 'enabled': True, 'keepwarm': True, 'keepwarm_note': 'on, stops itself after 2 s'}
+plain transformers   decode  35.94 ms   128-token chunk  34.62 ms
+piecewise graphs     decode  16.75 ms   128-token chunk  26.47 ms   chunk inside a prompt (output head skipped)  27.23 ms
+merged kernels ON : decode  19.94 ms   chunk  27.17 ms   inner chunk  25.63 ms
+merged kernels OFF: decode  21.26 ms   chunk  30.30 ms   inner chunk  27.71 ms   (same graphs, alternating, context ~520-580)
+decode attention shadow, decode time by context: ~128: ON  16.94 / OFF  17.80 ms;  ~512: ON  17.69 / OFF  19.68 ms;  ~1024: ON  18.53 / OFF  22.31 ms
 shadow counters: {'created': 60, 'grown': 1, 'refused': 0}, live now 0 MiB
 multi-chunk prefill not in use: off
-batched decode: 2 streams: one by one 35.2 ms, one pass 21.7 ms (1.62x);  4 streams: one by one 70.3 ms, one pass 28.6 ms (2.46x);  8 streams: one by one 140.9 ms, one pass 46.1 ms (3.06x)
-batched decode build: {'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.18, 3: 23.78, 4: 29.41, 5: 37.45, 6: 42.75, 7: 48.64, 8: 53.98}, 'bdecode_single_ms': 16.93, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 21.8}
+batched decode: 2 streams: one by one 34.2 ms, one pass 20.8 ms (1.64x);  4 streams: one by one 68.1 ms, one pass 26.6 ms (2.56x);  8 streams: one by one 137.1 ms, one pass 41.2 ms (3.33x)
+batched decode build: {'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 19.57, 3: 22.56, 4: 24.0, 5: 29.4, 6: 31.34, 7: 34.01, 8: 37.27}, 'bdecode_single_ms': 16.63, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 20.4}
 wrote public-inputs.json
 b0: exact
 b1: exact

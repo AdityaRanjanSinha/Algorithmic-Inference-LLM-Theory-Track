@@ -1,31 +1,31 @@
-[burst] oracle computed in 13.2s
-[pressure] oracle computed in 14.9s
-[burst] baseline  trial 1: p95_ttft_ms 9230.525, makespan_ms 12879.282, max_ttft_ms 9230.525, exact_fraction 1.000, peak_allocated_mib 3071.000
-[burst] baseline  trial 2: p95_ttft_ms 9336.082, makespan_ms 12967.328, max_ttft_ms 9336.082, exact_fraction 1.000, peak_allocated_mib 3075.200
-[burst] baseline  trial 3: p95_ttft_ms 9291.875, makespan_ms 12922.303, max_ttft_ms 9291.875, exact_fraction 1.000, peak_allocated_mib 3075.200
-[pressure] baseline  trial 1: p95_ttft_ms 13334.515, makespan_ms 14835.672, max_ttft_ms 13334.515, p95_worst_gap_ms 416.431, exact_fraction 1.000, peak_allocated_mib 3088.600
-[pressure] baseline  trial 2: p95_ttft_ms 13509.090, makespan_ms 15034.578, max_ttft_ms 13509.090, p95_worst_gap_ms 453.936, exact_fraction 1.000, peak_allocated_mib 3105.900
-[pressure] baseline  trial 3: p95_ttft_ms 13530.627, makespan_ms 15381.198, max_ttft_ms 13530.627, p95_worst_gap_ms 375.113, exact_fraction 1.000, peak_allocated_mib 3105.900
-CUDA graphs: {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 19.88, 'chunk': 34.99, 'chunk_nf': 25.28}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 21.22, 3: 24.65, 4: 27.14, 5: 31.9, 6: 34.73, 7: 38.13, 8: 44.38}, 'bdecode_single_ms': 18.62, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 21.7, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 31.4, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4038, 'build_s': {'core': 4.6, 'first': 4.6, 'shadow': 14.4, 'calibrate': 14.8, 'bdecode': 36.5, 'partial': 67.9, 'prefill_shadow': 67.9}, 'captured': True, 'enabled': True}
-[burst] optimized trial 1: p95_ttft_ms 1703.698, makespan_ms 2593.610, max_ttft_ms 1703.698, exact_fraction 1.000, peak_allocated_mib 8049.300
-[burst] optimized trial 2: p95_ttft_ms 1572.508, makespan_ms 2441.057, max_ttft_ms 1572.508, exact_fraction 1.000, peak_allocated_mib 8043.300
-[burst] optimized trial 3: p95_ttft_ms 1562.696, makespan_ms 2436.925, max_ttft_ms 1562.696, exact_fraction 1.000, peak_allocated_mib 8048.200
-[pressure] optimized trial 1: p95_ttft_ms 3005.233, makespan_ms 3758.002, max_ttft_ms 3005.233, p95_worst_gap_ms 86.668, exact_fraction 1.000, peak_allocated_mib 8357.300
-[pressure] optimized trial 2: p95_ttft_ms 3229.844, makespan_ms 4000.618, max_ttft_ms 3229.844, p95_worst_gap_ms 88.936, exact_fraction 1.000, peak_allocated_mib 8470.400
-[pressure] optimized trial 3: p95_ttft_ms 2982.012, makespan_ms 3726.610, max_ttft_ms 2982.012, p95_worst_gap_ms 86.951, exact_fraction 1.000, peak_allocated_mib 8470.400
-[burst] ablation  trial 1: p95_ttft_ms 1604.679, makespan_ms 2394.254, max_ttft_ms 1604.679, exact_fraction 1.000, peak_allocated_mib 8111.500
-[burst] ablation  trial 2: p95_ttft_ms 1597.610, makespan_ms 2393.004, max_ttft_ms 1597.610, exact_fraction 1.000, peak_allocated_mib 7990.000
-[burst] ablation  trial 3: p95_ttft_ms 1792.933, makespan_ms 2603.324, max_ttft_ms 1792.933, exact_fraction 1.000, peak_allocated_mib 7990.000
-[pressure] ablation  trial 1: p95_ttft_ms 3056.804, makespan_ms 3749.792, max_ttft_ms 3056.804, p95_worst_gap_ms 83.584, exact_fraction 1.000, peak_allocated_mib 8096.800
-[pressure] ablation  trial 2: p95_ttft_ms 2974.543, makespan_ms 3647.670, max_ttft_ms 2974.543, p95_worst_gap_ms 82.762, exact_fraction 1.000, peak_allocated_mib 8218.300
-[pressure] ablation  trial 3: p95_ttft_ms 2965.968, makespan_ms 3646.316, max_ttft_ms 2965.968, p95_worst_gap_ms 90.173, exact_fraction 1.000, peak_allocated_mib 8218.300
+[burst] oracle computed in 11.6s
+[pressure] oracle computed in 13.5s
+[burst] baseline  trial 1: p95_ttft_ms 8022.138, makespan_ms 11293.130, max_ttft_ms 8022.138, exact_fraction 1.000, peak_allocated_mib 3071.000
+[burst] baseline  trial 2: p95_ttft_ms 8287.804, makespan_ms 11549.063, max_ttft_ms 8287.804, exact_fraction 1.000, peak_allocated_mib 3075.200
+[burst] baseline  trial 3: p95_ttft_ms 8333.374, makespan_ms 11610.119, max_ttft_ms 8333.374, exact_fraction 1.000, peak_allocated_mib 3075.200
+[pressure] baseline  trial 1: p95_ttft_ms 12008.732, makespan_ms 13368.623, max_ttft_ms 12008.732, p95_worst_gap_ms 379.561, exact_fraction 1.000, peak_allocated_mib 3088.600
+[pressure] baseline  trial 2: p95_ttft_ms 12070.059, makespan_ms 13453.365, max_ttft_ms 12070.059, p95_worst_gap_ms 428.629, exact_fraction 1.000, peak_allocated_mib 3105.900
+[pressure] baseline  trial 3: p95_ttft_ms 12075.358, makespan_ms 13457.969, max_ttft_ms 12075.358, p95_worst_gap_ms 365.956, exact_fraction 1.000, peak_allocated_mib 3105.900
+CUDA graphs: {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 18.62, 'chunk': 31.31, 'chunk_nf': 25.38}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 20.71, 3: 23.88, 4: 25.7, 5: 31.63, 6: 33.53, 7: 36.42, 8: 40.19}, 'bdecode_single_ms': 17.55, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 20.3, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 27.7, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4038, 'build_s': {'core': 4.0, 'first': 4.0, 'shadow': 12.9, 'calibrate': 13.2, 'bdecode': 33.5, 'partial': 61.2, 'prefill_shadow': 61.2}, 'captured': True, 'enabled': True, 'keepwarm': True, 'keepwarm_note': 'on, stops itself after 2 s'}
+[burst] optimized trial 1: p95_ttft_ms 1360.138, makespan_ms 2272.862, max_ttft_ms 1360.138, exact_fraction 1.000, peak_allocated_mib 7965.100
+[burst] optimized trial 2: p95_ttft_ms 1371.843, makespan_ms 2272.889, max_ttft_ms 1371.843, exact_fraction 1.000, peak_allocated_mib 8043.100
+[burst] optimized trial 3: p95_ttft_ms 1450.128, makespan_ms 2427.804, max_ttft_ms 1450.128, exact_fraction 1.000, peak_allocated_mib 8047.900
+[pressure] optimized trial 1: p95_ttft_ms 2820.440, makespan_ms 3556.830, max_ttft_ms 2820.440, p95_worst_gap_ms 80.325, exact_fraction 1.000, peak_allocated_mib 8106.400
+[pressure] optimized trial 2: p95_ttft_ms 2746.199, makespan_ms 3461.322, max_ttft_ms 2746.199, p95_worst_gap_ms 77.127, exact_fraction 1.000, peak_allocated_mib 8224.400
+[pressure] optimized trial 3: p95_ttft_ms 2747.201, makespan_ms 3459.308, max_ttft_ms 2747.201, p95_worst_gap_ms 78.360, exact_fraction 1.000, peak_allocated_mib 8224.400
+[burst] ablation  trial 1: p95_ttft_ms 1616.870, makespan_ms 2400.179, max_ttft_ms 1616.870, exact_fraction 1.000, peak_allocated_mib 8111.500
+[burst] ablation  trial 2: p95_ttft_ms 1573.139, makespan_ms 2345.572, max_ttft_ms 1573.139, exact_fraction 1.000, peak_allocated_mib 7990.000
+[burst] ablation  trial 3: p95_ttft_ms 1520.678, makespan_ms 2292.656, max_ttft_ms 1520.678, exact_fraction 1.000, peak_allocated_mib 7990.000
+[pressure] ablation  trial 1: p95_ttft_ms 2853.880, makespan_ms 3512.168, max_ttft_ms 2853.880, p95_worst_gap_ms 90.402, exact_fraction 1.000, peak_allocated_mib 8096.800
+[pressure] ablation  trial 2: p95_ttft_ms 2895.188, makespan_ms 3554.588, max_ttft_ms 2895.188, p95_worst_gap_ms 95.893, exact_fraction 1.000, peak_allocated_mib 8218.300
+[pressure] ablation  trial 3: p95_ttft_ms 2937.502, makespan_ms 3594.638, max_ttft_ms 2937.502, p95_worst_gap_ms 85.398, exact_fraction 1.000, peak_allocated_mib 8218.300
 
 === medians over trials ===
-burst    baseline  exact(min) 1.000  p95 TTFT   9291.9 ms  makespan  12922.3 ms  peak 3075 MiB
-burst    optimized exact(min) 1.000  p95 TTFT   1572.5 ms  makespan   2441.1 ms  peak 8048 MiB
-burst    ablation  exact(min) 1.000  p95 TTFT   1604.7 ms  makespan   2394.3 ms  peak 7990 MiB
-pressure baseline  exact(min) 1.000  p95 TTFT  13509.1 ms  p95 worst gap   416.4 ms  makespan  15034.6 ms  peak 3106 MiB
-pressure optimized exact(min) 1.000  p95 TTFT   3005.2 ms  p95 worst gap    87.0 ms  makespan   3758.0 ms  peak 8470 MiB
-pressure ablation  exact(min) 1.000  p95 TTFT   2974.5 ms  p95 worst gap    83.6 ms  makespan   3647.7 ms  peak 8218 MiB
-calibration: {'decode_ms_median': 17.5585, 'chunk128_ms_median': 30.4405, 'chunk128_no_head_ms_median': 26.793}
+burst    baseline  exact(min) 1.000  p95 TTFT   8287.8 ms  makespan  11549.1 ms  peak 3075 MiB
+burst    optimized exact(min) 1.000  p95 TTFT   1371.8 ms  makespan   2272.9 ms  peak 8043 MiB
+burst    ablation  exact(min) 1.000  p95 TTFT   1573.1 ms  makespan   2345.6 ms  peak 7990 MiB
+pressure baseline  exact(min) 1.000  p95 TTFT  12070.1 ms  p95 worst gap   379.6 ms  makespan  13453.4 ms  peak 3106 MiB
+pressure optimized exact(min) 1.000  p95 TTFT   2747.2 ms  p95 worst gap    78.4 ms  makespan   3461.3 ms  peak 8224 MiB
+pressure ablation  exact(min) 1.000  p95 TTFT   2895.2 ms  p95 worst gap    90.4 ms  makespan   3554.6 ms  peak 8218 MiB
+calibration: {'decode_ms_median': 18.087, 'chunk128_ms_median': 28.956, 'chunk128_no_head_ms_median': 25.188499999999998}
 wrote results/practice.json

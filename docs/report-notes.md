@@ -30,7 +30,13 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 | Pressure p95 TTFT | 9.45 s | 9.28 s | 8.29 s |
 | Pressure makespan | 10.61 s | 10.43 s | 10.44 s |
 
-### Final public pair on the final code (23 Dec, Colab step 24, GitHub 36e5a50): `results/practice.json`
+### Public pair re-run on the frozen engine (23 Dec, step 24 at 0753f43): this is `results/practice.json`
+Burst p95 TTFT 8,287.8 -> **1,371.8 ms (6.04x)**, ablation 1,573.1; Pressure worst gap 379.6 -> **78.4 ms (4.84x)**,
+ablation 90.4; Pressure TTFT 12,070 -> 2,747 (ablation 2,895); makespan Burst 11,549 -> 2,273 (2,346), Pressure 13,453
+-> 3,461 (3,555); peak 8,043 / 8,224 MiB; all 18 runs exact; keep-warm on (`idle_waits` 1 per run). The table
+below (36e5a50) is the earlier run, before the cohort fix and keep-warm.
+
+### Earlier public pair (23 Dec, Colab step 24, GitHub 36e5a50): `results/practice.json`
 Medians of 3 runs, all 18 runs exact (`results/practice_log.txt`). Round-10 files moved to `results/round10/`.
 
 | Public trace | Baseline | Ablation (baseline policy + our engine) | Optimized |

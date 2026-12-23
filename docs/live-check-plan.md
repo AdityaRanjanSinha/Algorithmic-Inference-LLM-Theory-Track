@@ -27,7 +27,7 @@ Say: "exact 4/4 and 6/6; these are the commit timestamps the driver recorded ins
 - *Timestamp*: in the Pressure output, the "worst steady gap ... what ran in between" list. Read it aloud, e.g.
   "between s3's two tokens the engine ran one 128-token chunk of a newcomer (TTFT clock) and one batched decode pass
   that gave all four steady streams their next token (gap clock) with the newcomers riding along: one chunk plus
-  one pass, about 30 + 50 ms." In the practice run (trial 1) that gap was 86.7 ms; the baseline's worst gap is ~416
+  one pass, about 30 + 50 ms." In the final practice run (trial 1) that gap was 80.3 ms; the baseline's worst gap is ~380
   ms because it decodes each stream in its own ~36 ms forward.
 
 Backup pairs if they ask for something else:

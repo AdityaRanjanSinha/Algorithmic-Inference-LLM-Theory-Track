@@ -64,31 +64,33 @@ Questions: Walk through one step for a concrete moment (e.g. 4 streams decoding 
 Why can't batching or speculation be used here (they changed 5-9 of 192 outputs)?
 
 ## 3. Measurements (public pair, medians of 3, all 18 runs exact)
-**[to refresh]** These are from Colab step 24 at 36e5a50; re-run step 24 on the final commit and copy the new table
-from `results/practice_log.txt` (the brief requires practice.json from the submitted commit).
+Final code (Colab step 24 re-run on 23 Dec at 0753f43, keep-warm and cohort fix included; `results/practice_log.txt`).
 
 | | Baseline | Ablation | Optimized |
 |---|---|---|---|
-| Burst p95 TTFT | 9,291.9 ms | 1,604.7 ms | 1,572.5 ms (5.91x) |
-| Burst makespan | 12,922 ms | 2,394 ms | 2,441 ms |
-| Pressure p95 worst gap | 416.4 ms | 83.6 ms | 87.0 ms (4.79x) |
-| Pressure p95 TTFT | 13,509 ms | 2,975 ms | 3,005 ms |
-| Pressure makespan | 15,035 ms | 3,648 ms | 3,758 ms |
-| Peak MiB burst / pressure | 3,075 / 3,106 | 7,990 / 8,218 | 8,048 / 8,470 |
+| Burst p95 TTFT | 8,287.8 ms | 1,573.1 ms | **1,371.8 ms (6.04x)** |
+| Burst makespan | 11,549 ms | 2,346 ms | 2,273 ms |
+| Pressure p95 worst gap | 379.6 ms | 90.4 ms | **78.4 ms (4.84x)** |
+| Pressure p95 TTFT | 12,070 ms | 2,895 ms | 2,747 ms |
+| Pressure makespan | 13,453 ms | 3,555 ms | 3,461 ms |
+| Peak MiB burst / pressure | 3,075 / 3,106 | 7,990 / 8,218 | 8,043 / 8,224 |
 | Exact fraction (min of 3) | 1.000 | 1.000 | 1.000 |
 
+Points on the public pair: Burst 20 x min(1, 8287.8 / (2 x 1371.8)) = 20; Pressure 20 x min(1, 379.6 / (2 x 78.4))
+= 20. Guards pass. Optimized now beats the ablation on every public metric (before the round-25 fix the ablation
+was level or slightly ahead on Pressure).
 Peak memory is higher because of CUDA-graph buffers and decode shadows (reset after warmup as the brief asks).
 Link: `results/practice.json`. Extra evidence beyond the brief: 27 stricter traces (Burst 18.70/20, Pressure
 20.00/20) and never-seen random seeds (40.00/40), `results/strict_final_t4*`, `results/random_seed500_t4*`.
 
 ## 4. Analysis: one win and one limit (pick one of each)
-**Win, with a trace** (recommended): the Pressure worst gap 416 -> 87 ms. `results/practice.json` ->
-`decision_trace.pressure.optimized` lists every commit with its reason. Worst gap (trial 1): s3, 86.7 ms, from
-1,495 to 1,582 ms. Inside it ran exactly: one 128-token chunk (newcomer p3's last chunk, "TTFT clock: oldest
-prefill", which gave p3 its first token at 1,525.7 ms) and one batched decode pass of 8 rows (the 4 steady streams,
-"gap clock: protected stream", plus 4 newcomers, "ride-along"). So gap = one chunk + one 8-row pass (~30 + ~56 ms).
-In the baseline the same gap holds a chunk plus one separate ~36 ms decode per active stream. Counters
-(`counters.pressure.optimized`): 308 decodes done in 73 batched passes (307 rows), 48 chunks, 512 prompt tokens reused.
+**Win, with a trace** (recommended): the Pressure worst gap 380 -> 78 ms. `results/practice.json` ->
+`decision_trace.pressure.optimized` lists every commit with its reason. Worst gap (trial 1): s1, 80.3 ms, from
+553.0 to 633.3 ms. Inside it ran exactly: one 128-token chunk (newcomer p0's last chunk, "TTFT clock: oldest
+prefill", which gave p0 its first token at 582.5 ms) and one batched decode pass of 5 rows (the 4 steady streams,
+"gap clock: protected stream", plus p0). So gap = one chunk + one pass (~29 + ~51 ms). In the baseline the same gap
+holds a chunk plus one separate ~36 ms decode per active stream. Counters (`counters.pressure.optimized`, trial 1):
+308 decodes done in 56 batched passes (302 rows), 48 chunks, 512 prompt tokens reused.
 Code: gap clock and budget `fits()` in `dotc/policy.py` (`TwoClockPolicy.plan`), the pass in `dotc/bdecode.py`.
 
 **Limit or surprise** (strongest, a real regression with cause):
