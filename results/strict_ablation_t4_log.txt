@@ -1,0 +1,38 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+CUDA graphs: {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 17.67, 'chunk': 28.23, 'chunk_nf': 23.49}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 19.58, 3: 22.56, 4: 24.23, 5: 29.53, 6: 31.58, 7: 33.14, 8: 36.45}, 'bdecode_single_ms': 16.62, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 19.1, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 27.1, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4060, 'build_s': {'core': 7.2, 'first': 7.2, 'shadow': 16.3, 'calibrate': 16.6, 'bdecode': 35.7, 'partial': 62.8, 'prefill_shadow': 62.8}, 'captured': True, 'enabled': True}
+[ 1/14] B6   burst    p95_ttft_ms  47699.9 ->  10956.5 ms (4.35x) = 20.00/20 ok             exact 1.000  sim 19.98 (2.00x)  peak 9779 MiB  [334s]  24 x 768 tokens at once, 64 outputs: 16 queued behind 8 slots
+      ablation  11883.6 ms (4.01x) = 20.00/20  -> scheduler adds +0.00
+[ 2/14] B7   burst    p95_ttft_ms  38841.5 ->   5948.3 ms (6.53x) = 20.00/20 ok             exact 1.000  sim 19.05 (1.90x)  peak 6833 MiB  [279s]  24 one-token prompts at once, 64 outputs: decode-bound
+      ablation   5545.3 ms (7.00x) = 20.00/20  -> scheduler adds +0.00
+[ 3/14] B10  burst    p95_ttft_ms  40120.2 ->   5867.7 ms (6.84x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.23x)  peak 8829 MiB  [313s]  24 requests every 200 ms, 64 outputs: newcomers keep landing among running streams
+      ablation   5253.6 ms (7.64x) = 20.00/20  -> scheduler adds +0.00
+[ 4/14] B12  burst    p95_ttft_ms  15990.7 ->   3746.0 ms (4.27x) = 20.00/20 ok             exact 1.000  sim 20.00 (4.29x)  peak 9381 MiB  [129s]  9 long requests at once: the 9th waits for a slot and is the p95
+      ablation   4272.1 ms (3.74x) = 20.00/20  -> scheduler adds +0.00
+[ 5/14] B13  burst    p95_ttft_ms  15548.8 ->   1393.0 ms (11.16x) = 20.00/20 ok             exact 1.000  sim 20.00 (4.23x)  peak 8495 MiB  [153s]  three waves of 8 at 0, 2500, 5000 ms
+      ablation   1973.7 ms (7.88x) = 20.00/20  -> scheduler adds +0.00
+[ 6/14] B14  burst    p95_ttft_ms    357.8 ->    159.2 ms (2.25x) = 20.00/20 ok             exact 1.000  sim 20.00 (3.70x)  peak 6728 MiB  [49s]  4 non-aligned 127-token prompts, 5 ms apart
+      ablation    176.6 ms (2.03x) = 20.00/20  -> scheduler adds +0.00
+[ 7/14] B15  burst    p95_ttft_ms    285.4 ->    170.8 ms (1.67x) = 16.71/20 ok             exact 1.000  sim 17.50 (1.75x)  peak 6859 MiB  [19s]  one long prompt, then one-token prompts that each want 1 token
+      ablation    172.4 ms (1.66x) = 16.56/20  -> scheduler adds +0.15
+[ 8/14] P1   pressure p95_worst_gap_ms    410.9 ->     85.4 ms (4.81x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.55x)  peak 9778 MiB  [335s]  4 steady x 768 + 20 delayed x 768 at offset 0 (maximum load)
+      ablation     87.5 ms (4.70x) = 20.00/20  -> scheduler adds +0.00
+[ 9/14] P3   pressure p95_worst_gap_ms    421.2 ->     64.1 ms (6.57x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.55x)  peak 6988 MiB  [278s]  20 short newcomers at once: they become streams next to the steady ones
+      ablation     64.5 ms (6.52x) = 20.00/20  -> scheduler adds +0.00
+[10/14] P4   pressure p95_worst_gap_ms    121.7 ->     73.6 ms (1.65x) = 16.53/20 ok             exact 1.000  sim  9.57 (0.96x)  peak 8261 MiB  [23s]  4 steady x 768 with only 12 outputs: start-up gap dominates
+      ablation     61.4 ms (1.98x) = 19.83/20  -> scheduler adds -3.30
+      worst gap 74.8 ms on s0: decode s1 (gap clock: protected stream); decode s2 (gap clock: protected stream); decode s3 (gap clock: protected stream); chunk d0 (128 tokens); decode s0 (gap clock: protected stream)
+[11/14] P5   pressure p95_worst_gap_ms    271.0 ->     64.8 ms (4.18x) = 20.00/20 ok             exact 1.000  sim 16.21 (1.62x)  peak 7517 MiB  [64s]  isolated long newcomers, one output each
+      ablation     64.7 ms (4.19x) = 20.00/20  -> scheduler adds +0.00
+[12/14] P7   pressure p95_worst_gap_ms    419.6 ->    109.9 ms (3.82x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.51x)  peak 8314 MiB  [220s]  20 newcomers spread over 5 s
+      ablation     85.7 ms (4.90x) = 20.00/20  -> scheduler adds +0.00
+[13/14] P8   pressure p95_worst_gap_ms    281.8 ->     83.6 ms (3.37x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.19x)  peak 7721 MiB  [48s]  steady streams of very different lengths
+      ablation     70.5 ms (4.00x) = 20.00/20  -> scheduler adds +0.00
+[14/14] P12  pressure p95_worst_gap_ms    401.1 ->     68.5 ms (5.86x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.57x)  peak 7264 MiB  [288s]  a 129-token newcomer every 200 ms, all streaming 64 tokens
+      ablation     71.4 ms (5.61x) = 20.00/20  -> scheduler adds +0.00
+
+=== summary (2533s) ===
+burst    mean 19.53/20 over 7 traces (simulator 19.50); all exact: True; max optimized peak 9779 MiB
+         ablation 19.51/20
+pressure mean 19.50/20 over 7 traces (simulator 17.97); all exact: True; max optimized peak 9778 MiB
+         ablation 19.98/20
+wrote results/strict_ablation_t4.json

@@ -51,8 +51,25 @@ Medians of 3 runs, all 18 runs exact (`results/practice_log.txt`). Round-10 file
 - **Surprise worth reporting:** the ablation is now as fast as the optimized engine on the public pair (round 10:
   ablation 3,432 vs 2,354 ms Burst, 162 vs 116 ms gap). Since rounds 13-15, decoding several streams in one pass
   costs little more than one, so the reference round-robin policy, which decodes every active stream each round,
-  no longer pays for its order. The two-clock scheduler's lead moved to traces where the order still matters
-  (to be measured on the T4: Colab step 31, `results/strict_ablation_t4*`).
+  no longer pays for its order.
+
+### Rounds 24-25 (23 Dec): where the scheduler still matters, and a rule that batched decoding turned harmful
+- **T4, 14 stricter traces, baseline / optimized / ablation** (`results/strict_ablation_t4*`, Colab step 31, all
+  exact): Burst 19.53 vs ablation 19.51 of 20, Pressure 19.50 vs ablation **19.98**. Our scheduler is faster in ms
+  where admission order matters (p95 TTFT: B12 3,746 vs 4,272 ms; B13 1,393 vs 1,974; B14 159 vs 177; B6 10,957 vs
+  11,884), but both reach 20/20 there. The ablation is faster on decode-heavy traces (B7, B10) and on Pressure
+  gaps (P7 110 vs 86 ms, P8 84 vs 71, **P4 73.6 vs 61.4 ms = 16.53 vs 19.83 points**).
+- **Cause (simulator with the T4's batched-decode table reproduces it: P4 69.2 vs 55.3 ms):** the cohort rule
+  (requests arriving together run all their non-final chunks first, so they start streaming together) was
+  designed when each stream's decode was a separate forward. With batched decoding, starting all four streams
+  together makes every pass 4-5 rows wide, so each gap = a wide pass + a chunk (~58-69 ms). The reference order
+  starts them one after another, so passes stay 1-2 rows (~21 ms) + a chunk (~27-33 ms) = ~50-55 ms.
+- **Fix (round 25):** the cohort rule now applies only when batched decoding is off (`cohort_bdec=False` in
+  `dotc/policy.py`); without batched decoding it still helps (sim P4 9.57 vs 7.78 points, random 19.75 vs 19.15).
+  Simulator with the T4 table, 27 strict + 140 random traces per family: Pressure strict 19.69 -> 20.00 (P4 16.28
+  -> 20.00), every other trace unchanged, Burst unchanged. T4 confirmation: Colab step 32.
+- **Report angle:** a rule that was right for one cost structure became wrong after another optimisation changed
+  the costs; found only because the ablation was re-measured on stricter traces.
 
 ### Final T4 run without CUDA graphs (commit e1a36cb), medians of 3: results/t4_before_graphs/practice.json
 | Public trace | Baseline | Ablation | Optimized |

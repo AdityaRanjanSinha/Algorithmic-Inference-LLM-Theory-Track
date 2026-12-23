@@ -46,6 +46,10 @@ class TwoClockPolicy:
          chunks, so they all start streaming at about the same time instead of the first starters
          waiting behind their peers' prefill (the start-up gap). Total prefill work is unchanged, so the
          cohort's last first token comes at about the same time. tie_ms < 0 turns this off.
+         Only without batched decoding (cohort_bdec=False): with one pass serving every stream (rounds 13-15),
+         starting the cohort together makes every pass 4+ rows wide and every gap a wide pass + a chunk, while
+         staggered starts keep passes narrow. T4, strict trace P4 (4 steady x 768, 12 outputs): worst gap 73.6
+         ms with the cohort rule vs 61.4 ms for the reference order on the same engine (round 24).
       4. Slot clock: if requests are queued because all 8 slots are full, spend leftover budget on the
          active request closest to finishing (shortest remaining first) so a slot frees sooner.
       5. Juniors, longest-waiting first, while the budget allows.
@@ -70,7 +74,7 @@ class TwoClockPolicy:
                  seniority: bool = True, junior_factor: float = 3.0, junior_alone_factor: float = 1.5,
                  max_step_ms: float = 400.0, gap_floor_ms: float = 0.0, tie_ms: float = 50.0,
                  tier_ms: float = 50.0, own_decode: bool = True, ride_along: bool = True, ride_frac: float = 0.5,
-                 junior_alone_factor_bdec: float = 1.0, name: str = "twoclock"):
+                 junior_alone_factor_bdec: float = 1.0, cohort_bdec: bool = False, name: str = "twoclock"):
         self.chunk_allowance = chunk_allowance
         self.min_chunks = min_chunks
         self.slot_freeing = slot_freeing
@@ -80,6 +84,7 @@ class TwoClockPolicy:
         self.max_step_ms = max_step_ms
         self.gap_floor_ms = gap_floor_ms
         self.tie_ms = tie_ms
+        self.cohort_bdec = cohort_bdec      # keep the cohort rule when batched decoding is on (off: round 24)
         self.tier_ms = tier_ms
         self.own_decode = own_decode
         self.ride_along = ride_along
@@ -95,7 +100,7 @@ class TwoClockPolicy:
                 and not eng.is_free("prefill", r)]          # (pos == len: last chunk collected for a multi pass)
         if not pref:
             return None
-        if self.tie_ms >= 0:
+        if self.tie_ms >= 0 and (self.cohort_bdec or not getattr(eng, "bdec", False)):
             a0 = min(r.arrival_ms for r in pref)
             cohort = [r for r in pref if r.arrival_ms <= a0 + self.tie_ms]
             early = [r for r in cohort if len(r.prompt) - r.pos > 128]
