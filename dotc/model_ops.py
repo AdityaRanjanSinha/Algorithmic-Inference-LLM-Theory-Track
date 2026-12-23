@@ -83,9 +83,10 @@ def get_graphs(model, device, capture):
         status["fused_note"] = fuse_note
         stage_s["core"] = round(_time.time() - t_build, 1)
         status["first_graph"], status["first_graph_note"] = False, "off"
-        if seg128 is not None and status.get("chunk") and os.environ.get("DOTC_FIRST_GRAPH", "1") != "0":
+        if seg128 is not None and status.get("chunk") and os.environ.get("DOTC_FIRST_GRAPH", "0") != "0":
             # Round 20: a request's first chunk (empty cache) as one graph, attention included (graphs.py
-            # capture_first), kept only if the whole self-check passes again with it.
+            # capture_first), kept only if the whole self-check passes again with it. Off by default since the
+            # T4 measured no gain (results/round20_probe_log.txt); DOTC_FIRST_GRAPH=1 turns it on.
             try:
                 seg128.capture_first()
                 again = self_check(model, device, None, seg128, seed=1)
@@ -144,8 +145,9 @@ def get_graphs(model, device, capture):
             status.update(pstat)
         stage_s["partial"] = round(_time.time() - t_build, 1)
         status["prefill_shadow"], status["prefill_shadow_note"] = False, "off"
-        if status.get("shadow") and status.get("chunk") and os.environ.get("DOTC_PREFILL_SHADOW", "1") != "0":
-            # Prompt-chunk attention on the same shadow (round 19), only if bit-for-bit equal here too.
+        if status.get("shadow") and status.get("chunk") and os.environ.get("DOTC_PREFILL_SHADOW", "0") != "0":
+            # Round 20: prompt chunks fill the decode shadow (shadow.fill), only if bit-for-bit equal here too.
+            # Off by default since the T4 measured no gain; DOTC_PREFILL_SHADOW=1 turns it on.
             segs = {128: seg128, **partial}
             try:
                 ok, note = check_prefill_shadow(model, device, segs, seg1)

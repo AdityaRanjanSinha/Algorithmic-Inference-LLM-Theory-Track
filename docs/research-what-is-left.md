@@ -683,3 +683,22 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
 - Strict weak traces: B2 1.32x, B4 1.47x, B5 1.52x, B11 1.29x, B3 1.71x, P4 1.70x (16.95/20, back from 11.08;
   the clamped pass-time learning), all exact. Random never-seen seeds 300-304: 40.00/40, all 10 exact (simulator
   predicted 20.0 each).
+
+## Round 21 (23 Dec): wavefront prefill, the chunks of one prompt in flight together
+
+- Decision after round 20: the first-chunk graph and the shadow fill are exact but measured no gain, so both are off
+  by default (`DOTC_FIRST_GRAPH=1`, `DOTC_PREFILL_SHADOW=1` turn them on). Head on the last rows and the clamped
+  pass-time learning stay on.
+- The angle: exactness is a property of each kernel (same inputs, same shapes, same kernel -> same bits), not of
+  the order in which independent kernels run. Chunk c of a prompt needs, at layer l, only the earlier chunks'
+  layer-l keys/values and its own layer l-1 output. So chunk c can run layer l while chunk c-1 runs layer l+1: a
+  diagonal wavefront, critical path ~P + 28 layer steps instead of 28 x P. A 128-row chunk leaves most of the T4's
+  40 SMs idle in its small products (q/o 12-24 thread blocks, k/v 2-16, down 1.5 waves), so chunks on separate CUDA
+  streams can fill them. Unlike batching (rounds 2, 12, 18), no rows are merged, so no summation order changes.
+- Built: `dotc/wavefront.py` (P chunk runners with their own buffers, one static key/value buffer per layer, one
+  CUDA graph with S streams and an event per chunk and layer; attention on a contiguous copy of the keys/values,
+  laid out exactly as DynamicCache's torch.cat, with the mask transformers builds for that chunk), and
+  `check_wavefront` (cache and last logits against plain transformers). CPU tests: exact for P = 1-3 in float32 and
+  bfloat16, negative control caught. `tools/probe_wavefront.py` (Colab step 28): P = 2, 3, 4, 6 and S = 1, 2, P,
+  exactness and time against the engine's chunk-by-chunk prefill. S = 1 is the whole prompt as one graph without
+  overlap (it shows what in-graph attention alone gives). Engine integration only if the T4 shows a clear gain.
