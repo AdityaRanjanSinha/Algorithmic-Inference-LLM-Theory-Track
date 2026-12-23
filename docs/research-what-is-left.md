@@ -716,3 +716,15 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
 - Together with round 18 (merging all rows: at most 1.21x, and only with inexact bulk products) this closes the
   lone-long-prompt line under exactness: three independent measurements say a 768-token first token on the T4 costs
   about 160 ms whatever the arrangement. Not built into the engine.
+
+## Round 22 (23 Dec): looking for zeros, then at short last chunks
+
+- Guard audit (simulator, 400 Burst + ~330 Pressure traces from a broader generator than run_random: up to 60
+  requests, spreads to 20 s, mixed steady lengths, many identical and prefix-sharing prompts; two pass-cost tables):
+  no trace failed a 125% guard (worst makespan ratio 1.00 for Burst, 0.97 for Pressure), so no zero in sight. With a
+  pessimistic pass table (33 ms passes) some mixed-length Pressure traces drop to 12-13 points; on the T4 the strict
+  traces of that kind scored 20 (P8 3.21x, P9 4.61x in round 15), so the T4 is closer to the optimistic table.
+- Next lever for Burst: a last chunk of 17-64 tokens costs nearly a full chunk (33 tokens 24.0 ms vs 7 tokens 18.9,
+  128 tokens 33.0). Round 17: cuBLAS cuts long sums into 48-280 slices for 17-64 rows. `tools/probe_partial_cost.py`
+  (Colab step 29) times every product shape at 1-128 rows with its kernel names, to see whether the slices cost real
+  time (then an exact kernel with the same adding order could save ~5 ms on such chunks) or not.
