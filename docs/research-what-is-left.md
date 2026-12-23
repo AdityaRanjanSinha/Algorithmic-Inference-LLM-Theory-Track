@@ -728,3 +728,15 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
   128 tokens 33.0). Round 17: cuBLAS cuts long sums into 48-280 slices for 17-64 rows. `tools/probe_partial_cost.py`
   (Colab step 29) times every product shape at 1-128 rows with its kernel names, to see whether the slices cost real
   time (then an exact kernel with the same adding order could save ~5 ms on such chunks) or not.
+
+## Round 22 on the T4 (23 Dec, `results/partial_cost_probe*`, Colab step 29): short last chunks are at their floor
+
+- cuBLAS's "slices" at 17-64 rows are inside one kernel (`turing_fp16_s1688gemm_fp16_64x64_sliced1x4` for q/o,
+  `128x64_sliced1x2` for down/head): warps of one thread block split the sum and combine it on chip. No partial sums
+  go to memory, no extra reduce kernel (k/v use a tiny splitKreduce at every row count, 0.006 ms).
+- Cost per call, 16 -> 17 rows: q 0.036 -> 0.060 ms, o 0.034 -> 0.058, down 0.127 -> 0.168, head 2.00 -> 2.35; gate/up
+  unchanged. Per forward that is ~2.5 ms, matching the engine's last chunk 16 -> 17 tokens: 20.08 -> 22.22 ms.
+  Engine last chunk by length: 1 17.7, 16 20.1, 33 23.0, 64 24.0, 65 25.1, 128 26.8 ms.
+- So an exact kernel with cuBLAS's 17-64-row order could save at most ~2 ms, and only if it were as fast as cuBLAS's
+  16-row kernel (our own kernels reached 0.5-0.73x of cuBLAS in rounds 17-18). Not worth building. Short chunks are
+  bound by reading the weights (~0.6 ms per layer at 1-16 rows), like a decode.

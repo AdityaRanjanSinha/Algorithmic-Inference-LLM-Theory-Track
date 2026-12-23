@@ -1,0 +1,876 @@
+{
+ "shapes": {
+  "q": {
+   "1": {
+    "ms": 0.0334,
+    "kernels": [
+     [
+      "void gemv2T_kernel_val<int, int, __half, __half, __half, flo",
+      0.0307
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.0321,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0297
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.0362,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0315
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.0596,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn",
+      0.0579
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.063,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn",
+      0.0608
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.065,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn",
+      0.0666
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.0686,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_relu_f2f_tn",
+      0.0667
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.0784,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+      0.075
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.0828,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0007
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+      0.0785
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.0823,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn",
+      0.0795
+     ]
+    ]
+   }
+  },
+  "k": {
+   "1": {
+    "ms": 0.0276,
+    "kernels": [
+     [
+      "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+      0.0107
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.0337,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0102
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0052
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.0346,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0111
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.006
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.0349,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0111
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0055
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.0321,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.015
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0058
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.0361,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0159
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0058
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.0413,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_f16_s1688gemm_relu",
+      0.0181
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0056
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.0374,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0219
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0059
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.0371,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0229
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0068
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.037,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+      0.0259
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0073
+     ]
+    ]
+   }
+  },
+  "v": {
+   "1": {
+    "ms": 0.0853,
+    "kernels": [
+     [
+      "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+      0.0109
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.0796,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0102
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0053
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.0693,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0113
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.006
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.0654,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0114
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0054
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.079,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0153
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0059
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.0414,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0159
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0058
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.0382,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_f16_s1688gemm_relu",
+      0.0182
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0056
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.0397,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0218
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0058
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.0376,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_tensorop_s1688gemm_f16_64x6",
+      0.0233
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, float, __hal",
+      0.0069
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.038,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+      0.0261
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0073
+     ]
+    ]
+   }
+  },
+  "o": {
+   "1": {
+    "ms": 0.0321,
+    "kernels": [
+     [
+      "void gemv2T_kernel_val<int, int, __half, __half, __half, flo",
+      0.03
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.0334,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0299
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.0343,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.0314
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.058,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_f2f_tn",
+      0.0557
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.0999,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_f2f_tn",
+      0.0589
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.0656,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_f2f_tn",
+      0.0619
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.068,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_64x64_sliced1x4_ldg8_f2f_tn",
+      0.0652
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.0759,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+      0.0728
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.0759,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+      0.0741
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.0775,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+      0.075
+     ]
+    ]
+   }
+  },
+  "gate": {
+   "1": {
+    "ms": 0.1441,
+    "kernels": [
+     [
+      "void gemv2T_kernel_val<int, int, __half, __half, __half, flo",
+      0.1422
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.1452,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.144
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.1646,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      0.161
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.1615,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_tn",
+      0.1572
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.1648,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_sliced1x2_ldg8_f2f_tn",
+      0.1616
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.1672,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_sliced1x2_ldg8_f2f_tn",
+      0.1623
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.1683,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_tn",
+      0.1634
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.2146,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      0.214
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.2173,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      0.2162
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.222,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      0.2191
+     ]
+    ]
+   }
+  },
+  "up": {
+   "1": {
+    "ms": 0.144,
+    "kernels": [
+     [
+      "void gemv2T_kernel_val<int, int, __half, __half, __half, flo",
+      0.1428
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.1359,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.1221
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.1523,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      0.1484
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.1512,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_tn",
+      0.1476
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.1553,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_sliced1x2_ldg8_f2f_tn",
+      0.1508
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.1571,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_sliced1x2_ldg8_f2f_tn",
+      0.1536
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.1591,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_tn",
+      0.1537
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.1634,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      0.16
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.1712,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      0.1651
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.1729,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      0.1656
+     ]
+    ]
+   }
+  },
+  "down": {
+   "1": {
+    "ms": 0.1184,
+    "kernels": [
+     [
+      "std::enable_if<!(false), void>::type internal::gemvx::kernel",
+      0.1187
+     ]
+    ]
+   },
+   "8": {
+    "ms": 0.1247,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.1224
+     ]
+    ]
+   },
+   "16": {
+    "ms": 0.1266,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      0.1251
+     ]
+    ]
+   },
+   "17": {
+    "ms": 0.1675,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      0.1639
+     ]
+    ]
+   },
+   "33": {
+    "ms": 0.1711,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      0.167
+     ]
+    ]
+   },
+   "44": {
+    "ms": 0.174,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      0.1712
+     ]
+    ]
+   },
+   "64": {
+    "ms": 0.1812,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0006
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      0.1774
+     ]
+    ]
+   },
+   "65": {
+    "ms": 0.1992,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+      0.169
+     ],
+     [
+      "void cublasLt::splitKreduce_kernel<32, 16, int, __half, __ha",
+      0.0089
+     ]
+    ]
+   },
+   "100": {
+    "ms": 0.1739,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0004
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+      0.1706
+     ]
+    ]
+   },
+   "128": {
+    "ms": 0.1753,
+    "kernels": [
+     [
+      "Memset (Device)",
+      0.0004
+     ],
+     [
+      "turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn",
+      0.1691
+     ]
+    ]
+   }
+  },
+  "head": {
+   "1": {
+    "ms": 2.2878,
+    "kernels": [
+     [
+      "std::enable_if<true, void>::type internal::gemvx::kernel<int",
+      2.4022
+     ]
+    ]
+   },
+   "8": {
+    "ms": 1.9642,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      1.96
+     ]
+    ]
+   },
+   "16": {
+    "ms": 2.0008,
+    "kernels": [
+     [
+      "void cutlass::Kernel2<cutlass_75_wmma_tensorop_f16_s161616ge",
+      1.999
+     ]
+    ]
+   },
+   "17": {
+    "ms": 2.3448,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      2.3374
+     ]
+    ]
+   },
+   "33": {
+    "ms": 2.4238,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      2.4192
+     ]
+    ]
+   },
+   "44": {
+    "ms": 2.4807,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      2.4839
+     ]
+    ]
+   },
+   "64": {
+    "ms": 2.5669,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_128x64_sliced1x2_ldg8_f2f_tn",
+      2.5582
+     ]
+    ]
+   },
+   "65": {
+    "ms": 2.8774,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_stages_32x1_tn",
+      3.027
+     ]
+    ]
+   },
+   "100": {
+    "ms": 3.0952,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      3.1907
+     ]
+    ]
+   },
+   "128": {
+    "ms": 3.2133,
+    "kernels": [
+     [
+      "turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_tn",
+      3.3806
+     ]
+    ]
+   }
+  }
+ },
+ "chunks": {
+  "1": 17.68,
+  "8": 18.13,
+  "16": 20.08,
+  "17": 22.22,
+  "33": 23.03,
+  "44": 23.47,
+  "64": 24.03,
+  "65": 25.07,
+  "100": 26.11,
+  "128": 26.81
+ }
+}
