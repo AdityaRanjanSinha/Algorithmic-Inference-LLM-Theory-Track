@@ -25,6 +25,7 @@ from transformers import DynamicCache
 
 from . import bdecode as _bdecode
 from . import fused as _fused
+from . import keepwarm as _keepwarm
 from . import multi as _multi
 from . import shadow as _shadow
 from .graphs import (SegmentedForward, check_head_rows, check_partial, check_prefill_shadow, check_shadow,
@@ -360,6 +361,8 @@ class RealExecutor:
             self.mf = gr.get("multi")
             self.graph_status = dict(gr["status"], enabled=True)
         self.bdecs = gr.get("bdecode", {}) if graphs else {}
+        # GPU clock keep-warm during idle gaps (dotc/keepwarm.py); graph executors only, so never the baseline
+        self.warm = _keepwarm.make(self.graph_status) if (graphs and self.cuda) else None
         self.bdecode_ok = bool(self.bdecs) and self.seg1 is not None
         self.bdecode_max = max(self.bdecs) if self.bdecode_ok else 1
         self.multi_ok = self.mf is not None and self.seg128 is not None
@@ -390,6 +393,17 @@ class RealExecutor:
         self._bdec_scale = _PRIOR["bdecode_scale"]
         self.alpha = 0.2
         self.timing_log = []    # (kind, tokens, ctx, ms, end time ms) for calibration and the report
+
+    # -- idle gaps (dotc/keepwarm.py)
+    def on_step(self):
+        """Work arrived (start of a step): stop the keep-warm kernel. Does not wait for the GPU."""
+        if self.warm is not None:
+            self.warm.stop()
+
+    def on_idle(self):
+        """No admitted or queued work left: the driver will wait for the next release. Keep the clock up."""
+        if self.warm is not None:
+            self.warm.start()
 
     # -- clock and estimates
     def now(self) -> float:

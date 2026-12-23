@@ -786,3 +786,21 @@ Largest |logit difference| over the vocabulary: text median 0.031, max 0.053; ra
 random prompts have small margins (median 0.44, gate > 1 passes 10%). But the whole-prompt pass, which cannot use
 our CUDA graphs, is slower than the graphed chunks: 256 tokens 69.6 vs 63.9 ms, 512 154.1 vs 123.9, 768 258.0 vs
 188.1. No faster path means no earlier token. Line closed.
+
+## Round 26 (23 Dec): keep-warm built into the engine (the user's decision, declared in the report)
+
+After round 25 the only traces still losing points were sparse ones (requests arriving alone, seconds apart),
+and never-seen seed 404 (3 short requests over 2.1 s) scored 1.16x with times that look like the idle clock drop
+of round 23. The user chose to build keep-warm and declare it. `dotc/keepwarm.py`:
+- when a step leaves no admitted or queued work (the driver will wait for the next release), and when an engine is
+  created (the driver may wait before the first release), one 32-thread block is launched on its own stream; it
+  sleeps 2 us at a time and polls a flag in pinned host memory; the next step changes the flag and it returns.
+- it never touches model state or outputs; the per-forward sync in the engine waits for it to return (~0.2 ms
+  measured in round 23) only on the first forward after an idle wait.
+- safeguards: it stops itself after 2 s (`DOTC_KEEPWARM_MAX_S`, GPU timer), every `make_engine` stops any running
+  one first, a garbage-collected engine stops its own, process exit stops it; `DOTC_KEEPWARM=0` turns it off; the
+  baseline variant never uses it; the ablation does (same executor), so the ablation still differs only in the
+  scheduler. Remaining exposure: after the very last step of a replay it may run up to 2 s while the judge moves on.
+- tests: `tests/test_keepwarm.py` (hook order on a simulated sparse trace, dropped-engine finalizer, never on CPU or
+  baseline). T4: `tools/check_keepwarm.py` (Colab step 33): 5 sparse Burst traces, keep-warm ON vs OFF vs the
+  baseline, exactness, and the leak check.

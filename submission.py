@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from dotc import keepwarm as _keepwarm              # noqa: E402
 from dotc.engine import Engine                      # noqa: E402
 from dotc.model_ops import RealExecutor             # noqa: E402
 from dotc.policy import BaselinePolicy, TwoClockPolicy  # noqa: E402
@@ -24,6 +25,7 @@ from dotc.policy import BaselinePolicy, TwoClockPolicy  # noqa: E402
 def make_engine(context, variant="optimized"):
     # optimized and ablation share the same executor (piecewise CUDA graphs on a GPU, after a bitwise
     # self-check), so the ablation still differs from optimized only in the scheduler.
+    _keepwarm.stop_all()                  # a new replay: no keep-warm kernel of an earlier engine keeps running
     ex = RealExecutor(context.target, context.device, graphs=None if variant != "baseline" else False,
                       pipeline=None if variant != "baseline" else False)
     if variant == "optimized":

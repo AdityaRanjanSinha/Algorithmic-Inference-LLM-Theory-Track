@@ -28,6 +28,7 @@ held back: the token does not exist before that).
 """
 from __future__ import annotations
 
+import weakref
 from collections import defaultdict
 
 from .state import CHUNK, Req
@@ -58,6 +59,9 @@ class Engine:
         self.trace: list[dict] = []           # timestamped decisions, for the report and live check
         self.counters = defaultdict(int)
         self._why = ""
+        if hasattr(executor, "on_idle"):
+            executor.on_idle()                 # until the first release the driver may wait too (keep-warm)
+            weakref.finalize(self, executor.on_step)       # an engine that is dropped stops its kernel
         # multi-chunk prefill (round 12): full 128-token chunks are collected here instead of run one by one,
         # and run as ONE forward pass when something needs their result (see _flush). Only if the executor has a
         # checked multi-chunk forward (dotc/multi.py); the simulator can model one too.
@@ -110,6 +114,9 @@ class Engine:
         self._prune()
         self.step_no += 1
         self.counters["steps"] += 1
+        if not self.active and not self.waiting and hasattr(self.ex, "on_idle"):
+            self.ex.on_idle()                  # the driver now waits for the next release (keep-warm)
+            self.counters["idle_waits"] += 1
 
     # ------------------------------------------------------------------ helpers used by policies
     def _prune(self) -> None:

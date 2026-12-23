@@ -55,7 +55,7 @@ def main():
         f"{st.get('build_s')}; partial lengths {st.get('partial_lengths')}, bdecode {st.get('bdecode')}, shadow "
         f"{st.get('shadow')}, shadow fill {st.get('prefill_shadow')} ({st.get('prefill_shadow_note')}), first-chunk "
         f"graph {st.get('first_graph')} ({st.get('first_graph_note')}), head rows {st.get('head_rows')} "
-        f"({st.get('head_rows_note')})")
+        f"({st.get('head_rows_note')}), keep-warm {st.get('keepwarm')} ({st.get('keepwarm_note')})")
     t = time.time()
     for v in ("optimized", "ablation"):
         replay(warmup_fixture(), make_engine(ctx, v), WallClock())

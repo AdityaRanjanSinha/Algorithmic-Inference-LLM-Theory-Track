@@ -34,6 +34,7 @@ import torch  # noqa: E402
 from bench.driver import WallClock, replay, warmup_fixture  # noqa: E402
 from bench.metrics import summarize  # noqa: E402
 from dotc.oracle import oracle_for_fixture  # noqa: E402
+from dotc import keepwarm as _keepwarm  # noqa: E402
 from submission import make_engine  # noqa: E402
 
 TARGET = "Qwen/Qwen2.5-1.5B"
@@ -51,6 +52,7 @@ def load_target(device):
 
 def one_replay(ctx, variant, fixture, trace=False):
     if ctx.device.startswith("cuda"):
+        _keepwarm.stop_all()                 # an earlier engine's idle kernel would hold up the sync
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
     eng = make_engine(ctx, variant)

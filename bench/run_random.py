@@ -37,6 +37,7 @@ from dotc.engine import Engine  # noqa: E402
 from dotc.oracle import oracle_for_fixture  # noqa: E402
 from dotc.policy import BaselinePolicy, TwoClockPolicy  # noqa: E402
 from dotc.sim import CostModel, SimExecutor, VirtualClock, sim_oracle  # noqa: E402
+from dotc import keepwarm as _keepwarm  # noqa: E402
 from submission import make_engine  # noqa: E402
 
 
@@ -58,6 +59,7 @@ def describe(fam, fx):
 
 def timed(ctx, variant, fx, fam, oracle):
     if ctx.device.startswith("cuda"):
+        _keepwarm.stop_all()                 # an earlier engine's idle kernel would hold up the sync
         torch.cuda.synchronize()
     eng = make_engine(ctx, variant)
     eng.trace_on = fam == "pressure" and variant == "optimized"     # for the worst-gap audit
