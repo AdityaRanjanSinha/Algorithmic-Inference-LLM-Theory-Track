@@ -1,0 +1,1080 @@
+{
+ "environment": {
+  "gpu": "Tesla T4",
+  "cuda_graphs": {
+   "decode": true,
+   "chunk": true,
+   "head_rows": true,
+   "head_rows_note": "64 of 64 lengths (65-128) pass",
+   "fused": true,
+   "fused_note": "ok",
+   "first_graph": false,
+   "first_graph_note": "off",
+   "shadow": true,
+   "shadow_note": "ok",
+   "multi": false,
+   "multi_note": "off",
+   "calibration_ms": {
+    "decode": 17.72,
+    "chunk": 28.28,
+    "chunk_nf": 23.69
+   },
+   "bdecode": true,
+   "bdecode_note": "ok",
+   "bdecode_ms": {
+    "2": 19.85,
+    "3": 23.02,
+    "4": 28.06,
+    "5": 32.4,
+    "6": 38.05,
+    "7": 42.7,
+    "8": 46.56
+   },
+   "bdecode_single_ms": 16.87,
+   "bdecode_linear": "gemv",
+   "bdecode_sizes": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "bdecode_build_s": 19.9,
+   "partial_lengths": 127,
+   "partial_failed": [],
+   "partial_mib": 3425,
+   "partial_budget_mib": 4800,
+   "partial_build_s": 27.8,
+   "prefill_shadow": false,
+   "prefill_shadow_note": "off",
+   "shadow_budget_mib": 4060,
+   "build_s": {
+    "core": 6.9,
+    "first": 6.9,
+    "shadow": 16.1,
+    "calibrate": 16.5,
+    "bdecode": 36.3,
+    "partial": 64.1,
+    "prefill_shadow": 64.1
+   },
+   "captured": true,
+   "enabled": true
+  },
+  "trials": 3
+ },
+ "traces": [
+  {
+   "name": "P1",
+   "family": "pressure",
+   "what": "4 steady x 768 + 20 delayed x 768 at offset 0 (maximum load)",
+   "shape": {
+    "n": 24,
+    "spread_ms": 0,
+    "mean_prompt": 768,
+    "mean_out": 64,
+    "repeated_prompts": 0,
+    "steady_prompt": 768,
+    "steady_out": [
+     64,
+     64,
+     64,
+     64
+    ],
+    "newcomers": 20
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 430.2,
+   "optimized_ms": 143.3,
+   "ratio": 3.0,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6671,
+    "optimized": 9774,
+    "ablation": 9775
+   },
+   "sim_points": 20.0,
+   "sim_ratio": 2.55,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 47877.862137999946,
+      "makespan_ms": 63377.55464800011,
+      "max_ttft_ms": 49968.41362700001,
+      "p95_worst_gap_ms": 430.22227899996324,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 47777.15896600012,
+      "makespan_ms": 62895.606350999966,
+      "max_ttft_ms": 49493.10498800014,
+      "p95_worst_gap_ms": 438.7166030001026,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 48357.982072000144,
+      "makespan_ms": 63497.99567300011,
+      "max_ttft_ms": 50103.03355500014,
+      "p95_worst_gap_ms": 417.30480599994735,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 12518.68182499993,
+      "makespan_ms": 15990.136309000036,
+      "max_ttft_ms": 13055.882462,
+      "p95_worst_gap_ms": 112.54080999992766,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       112.5,
+       "s2",
+       58,
+       [
+        "decode s3 (starvation guard: junior overdue)",
+        "decode d0 (starvation guard: junior overdue)",
+        "decode d1 (starvation guard: junior overdue)",
+        "decode d2 (starvation guard: junior overdue)",
+        "decode d3 (starvation guard: junior overdue)",
+        "chunk d4 (128 tokens)",
+        "chunk d4 (128 tokens)",
+        "decode s2 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 12575.318372000083,
+      "makespan_ms": 15915.627931000017,
+      "max_ttft_ms": 13120.937784000034,
+      "p95_worst_gap_ms": 144.00670100008028,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       144.0,
+       "s3",
+       55,
+       [
+        "decode s2 (starvation guard: junior overdue)",
+        "decode d0 (starvation guard: junior overdue)",
+        "chunk d5 (128 tokens)",
+        "decode s2 (slot clock: finish shortest-remaining to free a slot)",
+        "decode d1 (junior within budget)",
+        "decode d2 (junior within budget)",
+        "decode s2 (slot clock: finish shortest-remaining to free a slot)",
+        "decode d3 (junior within budget)",
+        "decode d4 (junior within budget)",
+        "decode s3 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 12612.671714000044,
+      "makespan_ms": 15884.244910999996,
+      "max_ttft_ms": 13157.507686000145,
+      "p95_worst_gap_ms": 143.3189700001094,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       143.3,
+       "s3",
+       55,
+       [
+        "decode s2 (starvation guard: junior overdue)",
+        "decode d0 (starvation guard: junior overdue)",
+        "chunk d5 (128 tokens)",
+        "decode s2 (slot clock: finish shortest-remaining to free a slot)",
+        "decode d1 (junior within budget)",
+        "decode d2 (junior within budget)",
+        "decode s2 (slot clock: finish shortest-remaining to free a slot)",
+        "decode d3 (junior within budget)",
+        "decode d4 (junior within budget)",
+        "decode s3 (starvation guard: junior overdue)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 11725.161409999828,
+      "makespan_ms": 14925.692662999836,
+      "max_ttft_ms": 12186.95681500003,
+      "p95_worst_gap_ms": 88.1630960000166,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 11776.864169999953,
+      "makespan_ms": 14966.028672999983,
+      "max_ttft_ms": 12242.135951999899,
+      "p95_worst_gap_ms": 90.36848100004136,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 11732.867070000111,
+      "makespan_ms": 14995.43698299999,
+      "max_ttft_ms": 12197.09479700009,
+      "p95_worst_gap_ms": 89.75390099999458,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 20.0,
+   "ablation_ms": 89.8,
+   "ablation_ratio": 4.79
+  },
+  {
+   "name": "P2",
+   "family": "pressure",
+   "what": "4 steady one-token prompts, 12 outputs, one long newcomer",
+   "shape": {
+    "n": 5,
+    "spread_ms": 0,
+    "mean_prompt": 154,
+    "mean_out": 12.8,
+    "repeated_prompts": 0,
+    "steady_prompt": 1,
+    "steady_out": [
+     12,
+     12,
+     12,
+     12
+    ],
+    "newcomers": 1
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 187.7,
+   "optimized_ms": 69.4,
+   "ratio": 2.71,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6516,
+    "optimized": 6986,
+    "ablation": 6986
+   },
+   "sim_points": 17.24,
+   "sim_ratio": 1.72,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 1169.895932000145,
+      "makespan_ms": 2455.8350489999157,
+      "max_ttft_ms": 1169.895932000145,
+      "p95_worst_gap_ms": 187.6798759999474,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 1167.6424330000827,
+      "makespan_ms": 2440.8442920000653,
+      "max_ttft_ms": 1167.6424330000827,
+      "p95_worst_gap_ms": 187.05179399989902,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 1184.4451440001649,
+      "makespan_ms": 2456.2855530000434,
+      "max_ttft_ms": 1184.4451440001649,
+      "p95_worst_gap_ms": 191.9757059999938,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 325.57651399997667,
+      "makespan_ms": 797.0921579999413,
+      "max_ttft_ms": 325.57651399997667,
+      "p95_worst_gap_ms": 68.16813000000366,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       68.2,
+       "s3",
+       8,
+       [
+        "chunk d0 (128 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)",
+        "decode s3 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 335.0594280000223,
+      "makespan_ms": 801.6747970000324,
+      "max_ttft_ms": 335.0594280000223,
+      "p95_worst_gap_ms": 69.38125600004241,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       69.4,
+       "s0",
+       9,
+       [
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)",
+        "decode s3 (gap clock: protected stream)",
+        "chunk d0 (128 tokens)",
+        "decode s0 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 347.7897650000159,
+      "makespan_ms": 832.2773849999976,
+      "max_ttft_ms": 347.7897650000159,
+      "p95_worst_gap_ms": 71.38548000011724,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       71.4,
+       "s0",
+       9,
+       [
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)",
+        "decode s3 (gap clock: protected stream)",
+        "chunk d0 (128 tokens)",
+        "decode s0 (gap clock: protected stream)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 352.4998670000059,
+      "makespan_ms": 804.5815269999821,
+      "max_ttft_ms": 352.4998670000059,
+      "p95_worst_gap_ms": 70.43094999994537,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 346.0656120000749,
+      "makespan_ms": 808.0774339998698,
+      "max_ttft_ms": 346.0656120000749,
+      "p95_worst_gap_ms": 69.34821300001204,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 379.03700800006845,
+      "makespan_ms": 839.9804399998629,
+      "max_ttft_ms": 379.03700800006845,
+      "p95_worst_gap_ms": 70.58014700010062,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 20.0,
+   "ablation_ms": 70.4,
+   "ablation_ratio": 2.66
+  },
+  {
+   "name": "P4",
+   "family": "pressure",
+   "what": "4 steady x 768 with only 12 outputs: start-up gap dominates",
+   "shape": {
+    "n": 5,
+    "spread_ms": 0,
+    "mean_prompt": 768,
+    "mean_out": 12.8,
+    "repeated_prompts": 0,
+    "steady_prompt": 768,
+    "steady_out": [
+     12,
+     12,
+     12,
+     12
+    ],
+    "newcomers": 1
+   },
+   "points": 19.58,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 119.9,
+   "optimized_ms": 61.2,
+   "ratio": 1.96,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6554,
+    "optimized": 7554,
+    "ablation": 7253
+   },
+   "sim_points": 9.57,
+   "sim_ratio": 0.96,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 2089.4457059998786,
+      "makespan_ms": 3194.75446499996,
+      "max_ttft_ms": 2089.4457059998786,
+      "p95_worst_gap_ms": 119.5399499999894,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 2052.9084290001265,
+      "makespan_ms": 3177.7971779999916,
+      "max_ttft_ms": 2052.9084290001265,
+      "p95_worst_gap_ms": 119.9079079999592,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 2591.0738510001465,
+      "makespan_ms": 3888.032770000109,
+      "max_ttft_ms": 2591.0738510001465,
+      "p95_worst_gap_ms": 167.33706599984544,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 1020.5466990000787,
+      "makespan_ms": 1650.394924000011,
+      "max_ttft_ms": 1020.5466990000787,
+      "p95_worst_gap_ms": 92.22010700000283,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       92.2,
+       "s0",
+       2,
+       [
+        "chunk s1 (128 tokens)",
+        "chunk s1 (128 tokens)",
+        "decode s0 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 1086.9832329999554,
+      "makespan_ms": 1711.5685119999853,
+      "max_ttft_ms": 1086.9832329999554,
+      "p95_worst_gap_ms": 60.82736500002284,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       60.8,
+       "s0",
+       5,
+       [
+        "chunk s1 (128 tokens)",
+        "decode s0 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 1085.3000689999135,
+      "makespan_ms": 1708.8419530000465,
+      "max_ttft_ms": 1085.3000689999135,
+      "p95_worst_gap_ms": 61.23907899996084,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       61.2,
+       "s0",
+       5,
+       [
+        "chunk s1 (128 tokens)",
+        "decode s0 (starvation guard: junior overdue)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 1117.0903529998668,
+      "makespan_ms": 1723.8697969999066,
+      "max_ttft_ms": 1117.0903529998668,
+      "p95_worst_gap_ms": 61.94295299997066,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 1111.8887780000932,
+      "makespan_ms": 1719.457408000153,
+      "max_ttft_ms": 1111.8887780000932,
+      "p95_worst_gap_ms": 60.738548000017545,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 1123.1305170001633,
+      "makespan_ms": 1728.2620829998905,
+      "max_ttft_ms": 1123.1305170001633,
+      "p95_worst_gap_ms": 62.07613400010814,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 19.36,
+   "ablation_ms": 61.9,
+   "ablation_ratio": 1.94
+  },
+  {
+   "name": "P5",
+   "family": "pressure",
+   "what": "isolated long newcomers, one output each",
+   "shape": {
+    "n": 8,
+    "spread_ms": 3000,
+    "mean_prompt": 640,
+    "mean_out": 32.5,
+    "repeated_prompts": 0,
+    "steady_prompt": 512,
+    "steady_out": [
+     64,
+     64,
+     64,
+     64
+    ],
+    "newcomers": 4
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 287.4,
+   "optimized_ms": 83.6,
+   "ratio": 3.44,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6574,
+    "optimized": 7531,
+    "ablation": 7531
+   },
+   "sim_points": 16.21,
+   "sim_ratio": 1.62,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 3194.078394999906,
+      "makespan_ms": 11309.996318000003,
+      "max_ttft_ms": 3194.078394999906,
+      "p95_worst_gap_ms": 287.4047049999717,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 3243.475582999963,
+      "makespan_ms": 11343.098058000123,
+      "max_ttft_ms": 3243.475582999963,
+      "p95_worst_gap_ms": 289.99601699979394,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 3126.095136999993,
+      "makespan_ms": 11384.232426999915,
+      "max_ttft_ms": 3126.095136999993,
+      "p95_worst_gap_ms": 282.7161889999843,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 694.8433630000181,
+      "makespan_ms": 3507.9240239999763,
+      "max_ttft_ms": 694.8433630000181,
+      "p95_worst_gap_ms": 88.25264400002197,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       88.3,
+       "s0",
+       1,
+       [
+        "chunk s1 (128 tokens)",
+        "chunk s1 (128 tokens)",
+        "decode s0 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 795.2605250000033,
+      "makespan_ms": 3430.3208860001178,
+      "max_ttft_ms": 795.2605250000033,
+      "p95_worst_gap_ms": 83.6177010000938,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       83.6,
+       "s2",
+       2,
+       [
+        "chunk s3 (128 tokens)",
+        "chunk s3 (128 tokens)",
+        "decode s0 (starvation guard: junior overdue)",
+        "decode s1 (starvation guard: junior overdue)",
+        "decode s2 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 808.2127549998859,
+      "makespan_ms": 3434.383986000057,
+      "max_ttft_ms": 808.2127549998859,
+      "p95_worst_gap_ms": 79.98859100007394,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       80.0,
+       "s0",
+       9,
+       [
+        "decode s1 (starvation guard: junior overdue)",
+        "decode s2 (starvation guard: junior overdue)",
+        "chunk s3 (128 tokens)",
+        "chunk s3 (128 tokens)",
+        "decode s0 (starvation guard: junior overdue)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 864.6910679999564,
+      "makespan_ms": 3404.802543999949,
+      "max_ttft_ms": 864.6910679999564,
+      "p95_worst_gap_ms": 65.15875800005233,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 864.7677260000819,
+      "makespan_ms": 3401.7380239999966,
+      "max_ttft_ms": 864.7677260000819,
+      "p95_worst_gap_ms": 64.55510799992226,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 859.3616210000619,
+      "makespan_ms": 3402.188401999865,
+      "max_ttft_ms": 859.3616210000619,
+      "p95_worst_gap_ms": 68.30856300007326,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 20.0,
+   "ablation_ms": 65.2,
+   "ablation_ratio": 4.41
+  },
+  {
+   "name": "P8",
+   "family": "pressure",
+   "what": "steady streams of very different lengths",
+   "shape": {
+    "n": 6,
+    "spread_ms": 0,
+    "mean_prompt": 442,
+    "mean_out": 35.3,
+    "repeated_prompts": 0,
+    "steady_prompt": 1,
+    "steady_out": [
+     64,
+     64,
+     40,
+     12
+    ],
+    "newcomers": 2
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 226.6,
+   "optimized_ms": 83.6,
+   "ratio": 2.71,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6567,
+    "optimized": 7720,
+    "ablation": 7720
+   },
+   "sim_points": 20.0,
+   "sim_ratio": 2.19,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 3463.496083999871,
+      "makespan_ms": 9006.306171000006,
+      "max_ttft_ms": 3463.496083999871,
+      "p95_worst_gap_ms": 322.8692059999503,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 3056.8995769999674,
+      "makespan_ms": 9004.055204999986,
+      "max_ttft_ms": 3056.8995769999674,
+      "p95_worst_gap_ms": 223.9802259998669,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 3087.257765000004,
+      "makespan_ms": 8182.678546000034,
+      "max_ttft_ms": 3087.257765000004,
+      "p95_worst_gap_ms": 226.61062199995285,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 941.4960690000953,
+      "makespan_ms": 2439.899892000085,
+      "max_ttft_ms": 941.4960690000953,
+      "p95_worst_gap_ms": 83.60038299997541,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       83.6,
+       "s1",
+       3,
+       [
+        "chunk s2 (44 tokens)",
+        "chunk s3 (50 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 1049.025722000124,
+      "makespan_ms": 2599.1694169999846,
+      "max_ttft_ms": 1049.025722000124,
+      "p95_worst_gap_ms": 88.89954899996155,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       88.9,
+       "s0",
+       8,
+       [
+        "decode s1 (starvation guard: junior overdue)",
+        "chunk s2 (44 tokens)",
+        "chunk s3 (50 tokens)",
+        "decode s0 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 1034.60796499985,
+      "makespan_ms": 2545.8663179999803,
+      "max_ttft_ms": 1034.60796499985,
+      "p95_worst_gap_ms": 81.87357199994949,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       81.9,
+       "s1",
+       3,
+       [
+        "chunk s2 (44 tokens)",
+        "chunk s3 (50 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 1099.6231260000968,
+      "makespan_ms": 2442.343587000096,
+      "max_ttft_ms": 1099.6231260000968,
+      "p95_worst_gap_ms": 71.4609469998777,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 1098.5480549998101,
+      "makespan_ms": 2442.1387849999974,
+      "max_ttft_ms": 1098.5480549998101,
+      "p95_worst_gap_ms": 70.8596370000123,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 1106.6502050000508,
+      "makespan_ms": 2454.7027989999606,
+      "max_ttft_ms": 1106.6502050000508,
+      "p95_worst_gap_ms": 72.75144300001557,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 20.0,
+   "ablation_ms": 71.5,
+   "ablation_ratio": 3.17
+  },
+  {
+   "name": "P10",
+   "family": "pressure",
+   "what": "the public shape (sanity check)",
+   "shape": {
+    "n": 12,
+    "spread_ms": 160,
+    "mean_prompt": 555,
+    "mean_out": 26.7,
+    "repeated_prompts": 0,
+    "steady_prompt": 128,
+    "steady_out": [
+     48,
+     48,
+     48,
+     48
+    ],
+    "newcomers": 8
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 372.6,
+   "optimized_ms": 92.0,
+   "ratio": 4.05,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6587,
+    "optimized": 8003,
+    "ablation": 8004
+   },
+   "sim_points": 20.0,
+   "sim_ratio": 2.68,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 12166.253972000131,
+      "makespan_ms": 13871.566528999892,
+      "max_ttft_ms": 12166.253972000131,
+      "p95_worst_gap_ms": 372.622685999886,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 11981.1655899999,
+      "makespan_ms": 13732.602812000096,
+      "max_ttft_ms": 11981.1655899999,
+      "p95_worst_gap_ms": 370.0119029999769,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 12358.806625000025,
+      "makespan_ms": 13777.676585000108,
+      "max_ttft_ms": 12358.806625000025,
+      "p95_worst_gap_ms": 413.2466220000879,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 2999.071835999839,
+      "makespan_ms": 3711.0015170001134,
+      "max_ttft_ms": 2999.071835999839,
+      "p95_worst_gap_ms": 81.27525099985178,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       81.3,
+       "s0",
+       21,
+       [
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)",
+        "decode s3 (gap clock: protected stream)",
+        "decode d0 (ride-along: joins the batched decode pass)",
+        "decode d1 (ride-along: joins the batched decode pass)",
+        "chunk d2 (128 tokens)",
+        "decode s0 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 3009.9974330001623,
+      "makespan_ms": 3719.2825059998995,
+      "max_ttft_ms": 3009.9974330001623,
+      "p95_worst_gap_ms": 92.02538199997434,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       92.0,
+       "s3",
+       37,
+       [
+        "decode d3 (ride-along: joins the batched decode pass)",
+        "decode d4 (ride-along: joins the batched decode pass)",
+        "chunk d5 (128 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)",
+        "decode s3 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 3073.1207049999193,
+      "makespan_ms": 3788.9348140001857,
+      "max_ttft_ms": 3073.1207049999193,
+      "p95_worst_gap_ms": 94.00860699997793,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       94.0,
+       "s2",
+       21,
+       [
+        "decode s3 (gap clock: protected stream)",
+        "decode d0 (ride-along: joins the batched decode pass)",
+        "decode d1 (ride-along: joins the batched decode pass)",
+        "decode d2 (ride-along: joins the batched decode pass)",
+        "chunk d3 (128 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)",
+        "decode s2 (gap clock: protected stream)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 3059.6322160000364,
+      "makespan_ms": 3724.9977789999775,
+      "max_ttft_ms": 3059.6322160000364,
+      "p95_worst_gap_ms": 78.7569210001493,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 3035.802358000037,
+      "makespan_ms": 3703.9027819998864,
+      "max_ttft_ms": 3035.802358000037,
+      "p95_worst_gap_ms": 79.96384300008685,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 3069.1100740001184,
+      "makespan_ms": 3738.8011419998293,
+      "max_ttft_ms": 3069.1100740001184,
+      "p95_worst_gap_ms": 84.99348700001974,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 20.0,
+   "ablation_ms": 80.0,
+   "ablation_ratio": 4.66
+  },
+  {
+   "name": "P11",
+   "family": "pressure",
+   "what": "minimal: one one-token newcomer; steady rounds alone",
+   "shape": {
+    "n": 5,
+    "spread_ms": 0,
+    "mean_prompt": 13,
+    "mean_out": 51.4,
+    "repeated_prompts": 0,
+    "steady_prompt": 16,
+    "steady_out": [
+     64,
+     64,
+     64,
+     64
+    ],
+    "newcomers": 1
+   },
+   "points": 20.0,
+   "status": "ok",
+   "metric": "p95_worst_gap_ms",
+   "baseline_ms": 232.7,
+   "optimized_ms": 70.6,
+   "ratio": 3.3,
+   "min_exact": 1.0,
+   "peak_mib": {
+    "baseline": 6466,
+    "optimized": 6668,
+    "ablation": 6668
+   },
+   "sim_points": 19.94,
+   "sim_ratio": 1.99,
+   "runs": {
+    "baseline": [
+     {
+      "p95_ttft_ms": 409.7187689999373,
+      "makespan_ms": 9916.872782999917,
+      "max_ttft_ms": 409.7187689999373,
+      "p95_worst_gap_ms": 232.68476900011592,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 368.13395500007573,
+      "makespan_ms": 9876.88189000005,
+      "max_ttft_ms": 368.13395500007573,
+      "p95_worst_gap_ms": 238.14774099992064,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 382.7099749998979,
+      "makespan_ms": 9505.344960000002,
+      "max_ttft_ms": 382.7099749998979,
+      "p95_worst_gap_ms": 231.19010599998546,
+      "exact_fraction": 1.0
+     }
+    ],
+    "optimized": [
+     {
+      "p95_ttft_ms": 126.86920700002702,
+      "makespan_ms": 1914.3262810000579,
+      "max_ttft_ms": 126.86920700002702,
+      "p95_worst_gap_ms": 81.10325699999521,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       81.1,
+       "s0",
+       0,
+       [
+        "chunk s1 (16 tokens)",
+        "chunk s2 (16 tokens)",
+        "decode s0 (starvation guard: junior overdue)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 108.67751599994335,
+      "makespan_ms": 1736.7719050000687,
+      "max_ttft_ms": 108.67751599994335,
+      "p95_worst_gap_ms": 70.56914700001471,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       70.6,
+       "s1",
+       1,
+       [
+        "chunk s2 (16 tokens)",
+        "chunk s3 (16 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)"
+       ]
+      ]
+     },
+     {
+      "p95_ttft_ms": 107.26370699990184,
+      "makespan_ms": 1729.614051999988,
+      "max_ttft_ms": 107.26370699990184,
+      "p95_worst_gap_ms": 69.74580600012814,
+      "exact_fraction": 1.0,
+      "worst_gap_audit": [
+       69.7,
+       "s1",
+       1,
+       [
+        "chunk s2 (16 tokens)",
+        "chunk s3 (16 tokens)",
+        "decode s0 (gap clock: protected stream)",
+        "decode s1 (gap clock: protected stream)"
+       ]
+      ]
+     }
+    ],
+    "ablation": [
+     {
+      "p95_ttft_ms": 150.1819099999011,
+      "makespan_ms": 1756.58935499996,
+      "max_ttft_ms": 150.1819099999011,
+      "p95_worst_gap_ms": 46.83255200006897,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 150.0255380001363,
+      "makespan_ms": 1764.167789000112,
+      "max_ttft_ms": 150.0255380001363,
+      "p95_worst_gap_ms": 47.16757700020935,
+      "exact_fraction": 1.0
+     },
+     {
+      "p95_ttft_ms": 148.8381130000107,
+      "makespan_ms": 1749.5756440000605,
+      "max_ttft_ms": 148.8381130000107,
+      "p95_worst_gap_ms": 46.61967900005948,
+      "exact_fraction": 1.0
+     }
+    ]
+   },
+   "ablation_points": 20.0,
+   "ablation_ms": 46.8,
+   "ablation_ratio": 4.97
+  }
+ ]
+}

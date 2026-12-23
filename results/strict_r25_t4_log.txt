@@ -1,0 +1,22 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+CUDA graphs: {'decode': True, 'chunk': True, 'head_rows': True, 'head_rows_note': '64 of 64 lengths (65-128) pass', 'fused': True, 'fused_note': 'ok', 'first_graph': False, 'first_graph_note': 'off', 'shadow': True, 'shadow_note': 'ok', 'multi': False, 'multi_note': 'off', 'calibration_ms': {'decode': 17.72, 'chunk': 28.28, 'chunk_nf': 23.69}, 'bdecode': True, 'bdecode_note': 'ok', 'bdecode_ms': {2: 19.85, 3: 23.02, 4: 28.06, 5: 32.4, 6: 38.05, 7: 42.7, 8: 46.56}, 'bdecode_single_ms': 16.87, 'bdecode_linear': 'gemv', 'bdecode_sizes': [2, 3, 4, 5, 6, 7, 8], 'bdecode_build_s': 19.9, 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 3425, 'partial_budget_mib': 4800, 'partial_build_s': 27.8, 'prefill_shadow': False, 'prefill_shadow_note': 'off', 'shadow_budget_mib': 4060, 'build_s': {'core': 6.9, 'first': 6.9, 'shadow': 16.1, 'calibrate': 16.5, 'bdecode': 36.3, 'partial': 64.1, 'prefill_shadow': 64.1}, 'captured': True, 'enabled': True}
+[ 1/7] P1   pressure p95_worst_gap_ms    430.2 ->    143.3 ms (3.00x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.55x)  peak 9774 MiB  [345s]  4 steady x 768 + 20 delayed x 768 at offset 0 (maximum load)
+      ablation     89.8 ms (4.79x) = 20.00/20  -> scheduler adds +0.00
+[ 2/7] P2   pressure p95_worst_gap_ms    187.7 ->     69.4 ms (2.71x) = 20.00/20 ok             exact 1.000  sim 17.24 (1.72x)  peak 6986 MiB  [15s]  4 steady one-token prompts, 12 outputs, one long newcomer
+      ablation     70.4 ms (2.66x) = 20.00/20  -> scheduler adds +0.00
+[ 3/7] P4   pressure p95_worst_gap_ms    119.9 ->     61.2 ms (1.96x) = 19.58/20 ok             exact 1.000  sim  9.57 (0.96x)  peak 7554 MiB  [24s]  4 steady x 768 with only 12 outputs: start-up gap dominates
+      ablation     61.9 ms (1.94x) = 19.36/20  -> scheduler adds +0.22
+      worst gap 92.2 ms on s0: chunk s1 (128 tokens); chunk s1 (128 tokens); decode s0 (starvation guard: junior overdue)
+[ 4/7] P5   pressure p95_worst_gap_ms    287.4 ->     83.6 ms (3.44x) = 20.00/20 ok             exact 1.000  sim 16.21 (1.62x)  peak 7531 MiB  [66s]  isolated long newcomers, one output each
+      ablation     65.2 ms (4.41x) = 20.00/20  -> scheduler adds +0.00
+[ 5/7] P8   pressure p95_worst_gap_ms    226.6 ->     83.6 ms (2.71x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.19x)  peak 7720 MiB  [50s]  steady streams of very different lengths
+      ablation     71.5 ms (3.17x) = 20.00/20  -> scheduler adds +0.00
+[ 6/7] P10  pressure p95_worst_gap_ms    372.6 ->     92.0 ms (4.05x) = 20.00/20 ok             exact 1.000  sim 20.00 (2.68x)  peak 8003 MiB  [78s]  the public shape (sanity check)
+      ablation     80.0 ms (4.66x) = 20.00/20  -> scheduler adds +0.00
+[ 7/7] P11  pressure p95_worst_gap_ms    232.7 ->     70.6 ms (3.30x) = 20.00/20 ok             exact 1.000  sim 19.94 (1.99x)  peak 6668 MiB  [50s]  minimal: one one-token newcomer; steady rounds alone
+      ablation     46.8 ms (4.97x) = 20.00/20  -> scheduler adds +0.00
+
+=== summary (627s) ===
+pressure mean 19.94/20 over 7 traces (simulator 17.57); all exact: True; max optimized peak 9774 MiB
+         ablation 19.91/20
+wrote results/strict_r25_t4.json

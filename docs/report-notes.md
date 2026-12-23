@@ -67,7 +67,13 @@ Medians of 3 runs, all 18 runs exact (`results/practice_log.txt`). Round-10 file
 - **Fix (round 25):** the cohort rule now applies only when batched decoding is off (`cohort_bdec=False` in
   `dotc/policy.py`); without batched decoding it still helps (sim P4 9.57 vs 7.78 points, random 19.75 vs 19.15).
   Simulator with the T4 table, 27 strict + 140 random traces per family: Pressure strict 19.69 -> 20.00 (P4 16.28
-  -> 20.00), every other trace unchanged, Burst unchanged. T4 confirmation: Colab step 32.
+  -> 20.00), every other trace unchanged, Burst unchanged.
+- **T4 confirmation (Colab step 32, `results/strict_r25_t4*`, `results/random_seed400_t4*`, all exact):** P4 worst gap
+  73.6 -> **61.2 ms, 16.53 -> 19.58 points** (ablation 19.36 in the same run); 7 Pressure strict traces 19.94/20
+  (ablation 19.91). Side effect: P1 (24 long requests at once) 85 -> 143 ms but still 3.0x the baseline (20/20); the
+  simulator shows the same direction (80 -> 100 ms) and that the smallest safety margin over 107 Pressure traces
+  rises from 1.63x to 2.04x (P4). Never-seen seeds 400-404: Pressure 20.00/20 on all 5, Burst 18.31 (seed 404 = 3
+  short requests spread over 2.1 s, 42.5 vs 49.2 ms: the lone-request floor), 38.31/40.
 - **Report angle:** a rule that was right for one cost structure became wrong after another optimisation changed
   the costs; found only because the ablation was re-measured on stricter traces.
 
