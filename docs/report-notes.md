@@ -30,6 +30,30 @@ For baseline / optimized / ablation on both workloads (medians of 3 runs, from t
 | Pressure p95 TTFT | 9.45 s | 9.28 s | 8.29 s |
 | Pressure makespan | 10.61 s | 10.43 s | 10.44 s |
 
+### Final public pair on the final code (23 Dec, Colab step 24, GitHub 36e5a50): `results/practice.json`
+Medians of 3 runs, all 18 runs exact (`results/practice_log.txt`). Round-10 files moved to `results/round10/`.
+
+| Public trace | Baseline | Ablation (baseline policy + our engine) | Optimized |
+|---|---|---|---|
+| exact fraction (min of 3) | 1.000 | 1.000 | 1.000 |
+| Burst p95 TTFT | 9,291.9 ms | 1,604.7 ms | **1,572.5 ms (5.91x)** |
+| Burst makespan | 12,922 ms | 2,394 ms | 2,441 ms |
+| Pressure p95 worst gap | 416.4 ms | 83.6 ms | **87.0 ms (4.79x)** |
+| Pressure p95 TTFT | 13,509 ms | 2,975 ms | 3,005 ms |
+| Pressure makespan | 15,035 ms | 3,648 ms | 3,758 ms |
+| Peak allocated MiB (burst / pressure) | 3,075 / 3,106 | 7,990 / 8,218 | 8,048 / 8,470 |
+
+- Points: Burst 20 x min(1, 9291.9 / (2 x 1572.5)) = 20; Pressure 20 x min(1, 416.4 / (2 x 87.0)) = 20. Guards pass
+  (makespan 19-25% of the baseline's, Pressure TTFT 22%). Round 10 was 3.48x / 3.41x.
+- Graph check (`results/graph_check_log.txt`): build + self-check 67.7 s; head rows 64/64; merged kernels, decode
+  shadow, batched decode on; first-chunk graph, multi-chunk and shadow fill off; 127 partial lengths; public
+  requests ALL EXACT. Batched decode: 4 streams 70.3 -> 28.6 ms (2.46x), 8 streams 140.9 -> 46.1 ms (3.06x).
+- **Surprise worth reporting:** the ablation is now as fast as the optimized engine on the public pair (round 10:
+  ablation 3,432 vs 2,354 ms Burst, 162 vs 116 ms gap). Since rounds 13-15, decoding several streams in one pass
+  costs little more than one, so the reference round-robin policy, which decodes every active stream each round,
+  no longer pays for its order. The two-clock scheduler's lead moved to traces where the order still matters
+  (to be measured on the T4: Colab step 31, `results/strict_ablation_t4*`).
+
 ### Final T4 run without CUDA graphs (commit e1a36cb), medians of 3: results/t4_before_graphs/practice.json
 | Public trace | Baseline | Ablation | Optimized |
 |---|---|---|---|
@@ -158,7 +182,7 @@ Graph self-check on the T4: decode True, chunk True; 6 public requests ALL EXACT
 - **T4 results (20 Dec, final code):**
   - Graph check (`results/graph_check_log.txt`): `'shadow': True, 'shadow_note': 'ok'` (budget 2786 MiB), merged kernels on, 127 partial lengths, public traces ALL EXACT. Shadow ON vs OFF, same decode graph, alternating: **17.05 vs 17.95 ms at ~128 tokens, 17.71 vs 19.68 ms at ~512, 18.61 vs 22.40 ms at ~1024**: the saving grows by ~3.7 us per token of context, as the memory-traffic estimate predicted (3.7 us). Counters: 12 shadows created, 1 grown, 0 refused. (In this run the "merged kernels ON/OFF" decode line also had the shadow on the ON side; use round 9's 19.65 vs 21.09 ms for the merged kernels alone. Fixed in `tools/check_graphs.py` for later runs.)
   - Random rehearsal (same 20 held-out traces, `results/random_t4.json`): **39.50/40** (Burst 19.71, Pressure 19.79), every run exact, 17 of 20 at full points. Our times improved on 17 of 20 traces, but the baseline, measured again in each run, varied a lot (Pressure 109: 302 ms in round 9, 216 ms now; Burst 104: 43.5 vs 41.3 ms), so the raw total moved down 0.12. Scored against the average of the three baseline runs (round 8, 9 and 10; the baseline code never changed): round 8 38.80, round 9 39.55, **round 10 39.66**. Short of full points: Burst 104 (one 59-token request, 24.2 ms), Pressure 101 (worst gap is now the start-up gap, 3 chunks + 1 decode, ~105 ms vs ~98 needed), Pressure 109 (baseline 216 ms this run).
-  - Public pair (`results/practice.json`, medians of 3, all 18 runs exact): Burst p95 TTFT 8187.4 -> **2353.7 ms (3.48x)**, ablation 3431.7 ms; Pressure p95 worst gap 394.3 -> **115.5 ms (3.41x)**, ablation 162.1 ms; Pressure p95 TTFT 12083.5 -> 5015.7 ms (ablation 6089.3); makespan Burst 11431 -> 4759 ms (ablation 4734), Pressure 13444 -> 6892 ms (ablation 6932). 40/40. Calibration medians: decode 17.83 ms, chunk 30.90 ms, inner chunk 25.99 ms.
+  - Public pair (`results/round10/practice.json`, medians of 3, all 18 runs exact): Burst p95 TTFT 8187.4 -> **2353.7 ms (3.48x)**, ablation 3431.7 ms; Pressure p95 worst gap 394.3 -> **115.5 ms (3.41x)**, ablation 162.1 ms; Pressure p95 TTFT 12083.5 -> 5015.7 ms (ablation 6089.3); makespan Burst 11431 -> 4759 ms (ablation 4734), Pressure 13444 -> 6892 ms (ablation 6932). 40/40. Calibration medians: decode 17.83 ms, chunk 30.90 ms, inner chunk 25.99 ms.
   - Peak allocated memory: baseline 3075 / 3106 MiB; optimized 9508 / 10707 MiB; ablation 9457 / 9684 MiB (graph pool 4869 MiB + decode shadows; the T4 has 15 GB). Older results: `results/before_round10/`.
 
 ### Rounds 11-18 (20-22 Dec): stricter traces, batched decoding, and the exact order of cuBLAS's products
@@ -187,8 +211,7 @@ Full details and every number: `docs/research-what-is-left.md` (sections "Round 
   matched. **Limit found:** inside a CUDA graph, even cuBLAS over 6 chunks at once is only 1.21x faster than chunk
   by chunk, and our kernel reaches 0.73x of cuBLAS, so it is not used. A lone long prompt's first token is bound
   by 128-row products that already run near cuBLAS's best (B2/B4/B11 stay at ~1.1-1.6x).
-- **Code to submit:** current `main`. Final public-pair numbers for this code: Colab step 24 (`results/practice.json`),
-  to be re-run on the final code.
+- **Code to submit:** current `main`. Final public-pair numbers for this code: see "Final public pair" below.
 
 ### Rounds 19-21 (22-23 Dec): start-up limits, official canary, and the lone-prompt floor
 Details: `docs/research-what-is-left.md` (sections "Round 19" to "Round 21 on the T4").

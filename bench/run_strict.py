@@ -44,6 +44,8 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--cpu-smoke", action="store_true")
+    ap.add_argument("--ablation", action="store_true",
+                    help="also run the ablation (baseline policy + our engine) and score it against the baseline")
     args = ap.parse_args()
     if args.out is None:
         args.out = "/tmp/smoke_strict_t4.json" if args.cpu_smoke else "results/strict_t4.json"
@@ -60,7 +62,8 @@ def main():
     ctx = SimpleNamespace(target=model, device=device, eos_id=eos, max_active=8)
     probe = make_engine(ctx, "optimized")
     print("CUDA graphs:", probe.ex.graph_status, flush=True)
-    for v in ("baseline", "optimized"):
+    variants = ("baseline", "optimized") + (("ablation",) if args.ablation else ())
+    for v in variants:
         replay(warmup_fixture(), make_engine(ctx, v), WallClock())
     out = dict(environment=dict(gpu=torch.cuda.get_device_name(0) if device == "cuda" else "cpu (smoke test)",
                                 cuda_graphs=probe.ex.graph_status, trials=args.trials), traces=[])
@@ -75,7 +78,7 @@ def main():
         t = time.time()
         oracle = oracle_for_fixture(model, device, fx)
         res, peak = {}, {}
-        for v in ("baseline", "optimized"):
+        for v in variants:
             res[v], peak[v] = [], 0.0
             for _ in range(args.trials):
                 if device == "cuda":
@@ -96,10 +99,17 @@ def main():
                    metric=key, baseline_ms=round(B, 1), optimized_ms=round(T_, 1), ratio=round(B / max(T_, 1e-3), 2),
                    min_exact=exact, peak_mib={v: round(p) for v, p in peak.items()},
                    sim_points=round(sim.get("points", 0.0), 2), sim_ratio=round(sim.get("ratio", 0.0), 2), runs=res)
+        if args.ablation:
+            pa, _ = trace_points(res["baseline"], res["ablation"], fam)
+            A = statistics.median(s[key] for s in res["ablation"])
+            row.update(ablation_points=round(pa, 2), ablation_ms=round(A, 1), ablation_ratio=round(B / max(A, 1e-3), 2))
         out["traces"].append(row)
         print(f"[{k + 1:2d}/{len(names)}] {name:4s} {fam:8s} {key} {B:8.1f} -> {T_:8.1f} ms ({row['ratio']:.2f}x) "
               f"= {pts:5.2f}/20 {why:14s} exact {exact:.3f}  sim {row['sim_points']:5.2f} ({row['sim_ratio']:.2f}x)  "
               f"peak {row['peak_mib']['optimized']} MiB  [{time.time() - t:.0f}s]  {what}", flush=True)
+        if args.ablation:
+            print(f"      ablation {row['ablation_ms']:8.1f} ms ({row['ablation_ratio']:.2f}x) = "
+                  f"{row['ablation_points']:5.2f}/20  -> scheduler adds {pts - row['ablation_points']:+.2f}", flush=True)
         for s in res["optimized"]:
             a = s.get("worst_gap_audit")
             if a and pts < 19.95:
@@ -115,6 +125,8 @@ def main():
                   f"(simulator {statistics.mean(r['sim_points'] for r in rows):5.2f}); all exact: "
                   f"{all(r['min_exact'] == 1.0 for r in rows)}; max optimized peak "
                   f"{max(r['peak_mib']['optimized'] for r in rows)} MiB")
+            if args.ablation:
+                print(f"{'':8s} ablation {statistics.mean(r['ablation_points'] for r in rows):5.2f}/20")
     print("wrote", args.out)
 
 

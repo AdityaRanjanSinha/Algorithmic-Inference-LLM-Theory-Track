@@ -1,0 +1,18 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+graph build + self-check: 56.8 s -> {'decode': True, 'chunk': True, 'fused': True, 'fused_note': 'ok', 'partial_lengths': 127, 'partial_failed': [], 'partial_mib': 4869, 'partial_budget_mib': 4800, 'partial_build_s': 37.9, 'shadow': True, 'shadow_note': 'ok', 'shadow_budget_mib': 2786, 'multi': False, 'multi_note': 'exact but no faster (6 chunks: 206.32 ms vs 6 x 26.15)', 'multi_slice': ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'down_proj'], 'calibration_ms': {'decode': 18.89, 'chunk': 32.32, 'chunk_nf': 26.15, 'multi_per_chunk': 26.58, 'multi_base': 46.83, 'multi_2': 99.99, 'multi_6': 206.32}, 'bdecode': False, 'bdecode_note': "ValueError('bcast: B=2: logits of row 0 differ at step 0')", 'bdecode_build_s': 0.4, 'captured': True, 'enabled': True}
+plain transformers   decode  36.68 ms   128-token chunk  37.07 ms
+piecewise graphs     decode  17.74 ms   128-token chunk  32.29 ms   chunk inside a prompt (output head skipped)  31.93 ms
+merged kernels ON : decode  20.89 ms   chunk  30.67 ms   inner chunk  29.20 ms
+merged kernels OFF: decode  22.36 ms   chunk  32.76 ms   inner chunk  31.77 ms   (same graphs, alternating, context ~520-580)
+decode attention shadow, decode time by context: ~128: ON  17.98 / OFF  18.95 ms;  ~512: ON  18.71 / OFF  20.87 ms;  ~1024: ON  19.78 / OFF  23.70 ms
+shadow counters: {'created': 13, 'grown': 1, 'refused': 0}, live now 0 MiB
+multi-chunk prefill not in use: exact but no faster (6 chunks: 206.32 ms vs 6 x 26.15)
+batched decode not in use: ValueError('bcast: B=2: logits of row 0 differ at step 0')
+wrote public-inputs.json
+b0: exact
+b1: exact
+b2: exact
+b3: exact
+b4: exact
+b5: exact
+ALL EXACT
