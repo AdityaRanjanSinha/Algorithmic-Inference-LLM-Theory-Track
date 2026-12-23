@@ -740,3 +740,22 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
 - So an exact kernel with cuBLAS's 17-64-row order could save at most ~2 ms, and only if it were as fast as cuBLAS's
   16-row kernel (our own kernels reached 0.5-0.73x of cuBLAS in rounds 17-18). Not worth building. Short chunks are
   bound by reading the weights (~0.6 ms per layer at 1-16 rows), like a decode.
+
+## Round 23 (23 Dec): two probes, measurement only
+
+Both ideas were left over from rounds 9 and 18; each has a catch, so this round only measures them on the T4
+(Colab step 30, `round23.zip`). Nothing in the engine changes.
+
+- **Clock keep-warm** (`tools/probe_keepwarm.py`). Round 9 found the T4's SM clock drops from 1455 to 585 MHz after
+  about 1 s idle, making the next prompt 22-38% slower, and a tiny kernel every 5 ms did not hold the clock. This
+  probe keeps one kernel running for the whole gap (polling a flag in pinned host memory, stopped when work
+  arrives) in three strengths: one sleeping block, one busy block, one busy block per SM. It records the first-token
+  time after 0.2, 1, 2 and 5 s gaps, the clock before work arrives and how long the spinner takes to stop.
+  Catch: the baseline gets no such help, so using it would be a fairness choice for the user, declared in the report.
+- **Early first token** (`tools/probe_early_token.py`). One whole-prompt pass is up to ~1.2x faster than 128-token
+  chunks (round 18) but not bit-identical. If the top logit beats the second by far more than the fast pass ever
+  differs from the exact one, the first token cannot have changed and could be sent early. The probe measures,
+  over ~240 benchmark-like text prompts and 60 random ones (129-768 tokens), the largest logit difference, the
+  margins, the flips and the pass rate of a margin gate at several thresholds, plus the timing of both paths.
+  Catch: one wrong first token costs correctness points, so only a gate with zero flips and a large safety
+  factor would be worth building.
