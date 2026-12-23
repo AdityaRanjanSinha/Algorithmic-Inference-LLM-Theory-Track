@@ -1,0 +1,12 @@
+engine build 64 s; fused True; free GPU memory 5.5 GiB
+P=2 chunks, S=1 streams: exact True (ok); chunk by chunk 53.9 ms, wavefront 55.6 ms -> 0.97x; same token True; build 0.3 s
+P=2 chunks, S=2 streams: exact True (ok); chunk by chunk 54.9 ms, wavefront 55.2 ms -> 1.00x; same token True; build 0.4 s
+P=3 chunks, S=1 streams: exact True (ok); chunk by chunk 78.9 ms, wavefront 82.1 ms -> 0.96x; same token True; build 0.5 s
+P=3 chunks, S=2 streams: exact True (ok); chunk by chunk 80.7 ms, wavefront 78.4 ms -> 1.03x; same token True; build 0.4 s
+P=3 chunks, S=3 streams: exact True (ok); chunk by chunk 79.9 ms, wavefront 79.0 ms -> 1.01x; same token True; build 0.4 s
+P=4 chunks, S=1 streams: exact True (ok); chunk by chunk 104.4 ms, wavefront 108.8 ms -> 0.96x; same token True; build 0.5 s
+P=4 chunks, S=2 streams: exact True (ok); chunk by chunk 107.2 ms, wavefront 104.6 ms -> 1.03x; same token True; build 0.5 s
+P=4 chunks, S=4 streams: exact True (ok); chunk by chunk 105.9 ms, wavefront 104.9 ms -> 1.01x; same token True; build 0.7 s
+P=6 chunks, S=1 streams: exact True (ok); chunk by chunk 159.4 ms, wavefront 163.4 ms -> 0.97x; same token True; build 0.8 s
+P=6 chunks, S=2 streams: exact True (ok); chunk by chunk 160.4 ms, wavefront 157.1 ms -> 1.02x; same token True; build 0.8 s
+P=6 chunks, S=6 streams: exact True (ok); chunk by chunk 160.9 ms, wavefront 157.7 ms -> 1.02x; same token True; build 1.1 s

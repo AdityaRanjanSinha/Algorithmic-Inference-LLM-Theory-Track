@@ -702,3 +702,17 @@ and one layer's seven products for 1-6 chunks in a CUDA graph: cuBLAS chunk by c
   bfloat16, negative control caught. `tools/probe_wavefront.py` (Colab step 28): P = 2, 3, 4, 6 and S = 1, 2, P,
   exactness and time against the engine's chunk-by-chunk prefill. S = 1 is the whole prompt as one graph without
   overlap (it shows what in-graph attention alone gives). Engine integration only if the T4 shows a clear gain.
+
+## Round 21 on the T4 (23 Dec, `results/wavefront_probe*`, Colab step 28): exact, but no faster
+
+- Canary PASS again; engine start-up 63.4 s of 120 (first-chunk graph and shadow fill off).
+- Wavefront: exact in all 11 configurations (cache and logits against transformers, same first token). Time against
+  the engine's chunk-by-chunk prefill: P=6 159.4-160.9 ms vs 157.1 ms with 2 streams (1.02x), 157.7 ms with 6
+  streams (1.02x), 163.4 ms with one stream (0.97x). P=2-4 the same picture (0.96-1.03x).
+- Reading: the "idle SMs" picture was wrong. Running two or six chunks at once does not make the GPU do more per
+  millisecond, so a 128-row chunk already keeps the T4 busy (the earlier two-stream test, decode beside a chunk,
+  gained 2.1%, the same message). One stream (whole prompt as one graph, attention inside) is even 3% slower than
+  the piecewise graphs, so eager attention between graph segments costs nothing measurable either.
+- Together with round 18 (merging all rows: at most 1.21x, and only with inexact bulk products) this closes the
+  lone-long-prompt line under exactness: three independent measurements say a 768-token first token on the T4 costs
+  about 160 ms whatever the arrangement. Not built into the engine.
