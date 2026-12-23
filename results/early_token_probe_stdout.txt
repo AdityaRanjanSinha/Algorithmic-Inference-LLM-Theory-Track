@@ -1,0 +1,21 @@
+[text] 240 prompts, lengths 130-765: flips 0; max|dlogit| median 0.0312, p99 0.0508, max 0.0532
+  gate margin > 0.25: passes  235/240 ( 97.9%), flips among them 0, threshold / worst delta = 4.7
+  gate margin > 0.50: passes  231/240 ( 96.2%), flips among them 0, threshold / worst delta = 9.4
+  gate margin > 1.00: passes  226/240 ( 94.2%), flips among them 0, threshold / worst delta = 18.8
+  gate margin > 2.00: passes  221/240 ( 92.1%), flips among them 0, threshold / worst delta = 37.6
+  gate margin > 3.00: passes  217/240 ( 90.4%), flips among them 0, threshold / worst delta = 56.4
+  gate margin > 4.00: passes  212/240 ( 88.3%), flips among them 0, threshold / worst delta = 75.2
+  gate margin > 6.00: passes  195/240 ( 81.2%), flips among them 0, threshold / worst delta = 112.7
+  fast-pass margin quartiles 7.141 / 9.469 / 10.625
+[random] 60 prompts, lengths 138-751: flips 0; max|dlogit| median 0.0195, p99 0.0430, max 0.0586
+  gate margin > 0.25: passes   39/60 ( 65.0%), flips among them 0, threshold / worst delta = 4.3
+  gate margin > 0.50: passes   25/60 ( 41.7%), flips among them 0, threshold / worst delta = 8.5
+  gate margin > 1.00: passes    6/60 ( 10.0%), flips among them 0, threshold / worst delta = 17.1
+  gate margin > 2.00: passes    1/60 (  1.7%), flips among them 0, threshold / worst delta = 34.1
+  gate margin > 3.00: passes    0/60 (  0.0%), flips among them 0, threshold / worst delta = 51.2
+  gate margin > 4.00: passes    0/60 (  0.0%), flips among them 0, threshold / worst delta = 68.3
+  gate margin > 6.00: passes    0/60 (  0.0%), flips among them 0, threshold / worst delta = 102.4
+  fast-pass margin quartiles 0.176 / 0.441 / 0.648
+first token at 256 tokens: engine chunked 63.85 ms, one eager whole-prompt pass 69.61 ms
+first token at 512 tokens: engine chunked 123.92 ms, one eager whole-prompt pass 154.12 ms
+first token at 768 tokens: engine chunked 188.05 ms, one eager whole-prompt pass 258.04 ms

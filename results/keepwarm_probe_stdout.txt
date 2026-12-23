@@ -1,0 +1,19 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+back-to-back first token: 59-token prompt 26.34 ms, 768-token 166.35 ms
+GPU Tesla T4, 40 SMs; after warm-up: 945, 67.61, 69 (MHz, W, C)
+idle 0.2 s, none    : first token 59-token prompt  24.17 ms, 768-token  161.31 ms, stop 0.000 ms; clock/power/temp before work: 1590, 42.34, 68
+idle 0.2 s, sleep   : first token 59-token prompt  24.52 ms, 768-token  161.80 ms, stop 0.224 ms; clock/power/temp before work: 1590, 47.57, 69
+idle 0.2 s, busy1   : first token 59-token prompt  24.10 ms, 768-token  161.21 ms, stop 0.203 ms; clock/power/temp before work: 1590, 48.16, 69
+idle 0.2 s, busyall : first token 59-token prompt  24.11 ms, 768-token  162.50 ms, stop 0.388 ms; clock/power/temp before work: 1590, 49.70, 70
+idle 1.0 s, none    : first token 59-token prompt  31.34 ms, 768-token  165.49 ms, stop 0.000 ms; clock/power/temp before work: 1410, 38.63, 69
+idle 1.0 s, sleep   : first token 59-token prompt  24.23 ms, 768-token  164.18 ms, stop 0.214 ms; clock/power/temp before work: 1590, 49.60, 71
+idle 1.0 s, busy1   : first token 59-token prompt  24.27 ms, 768-token  168.11 ms, stop 0.236 ms; clock/power/temp before work: 1590, 50.78, 73
+idle 1.0 s, busyall : first token 59-token prompt  24.16 ms, 768-token  167.42 ms, stop 0.388 ms; clock/power/temp before work: 1590, 53.45, 74
+idle 2.0 s, none    : first token 59-token prompt  33.15 ms, 768-token  208.19 ms, stop 0.000 ms; clock/power/temp before work: 585, 33.77, 72
+idle 2.0 s, sleep   : first token 59-token prompt  24.44 ms, 768-token  174.26 ms, stop 0.216 ms; clock/power/temp before work: 1590, 52.60, 76
+idle 2.0 s, busy1   : first token 59-token prompt  24.22 ms, 768-token  184.93 ms, stop 0.215 ms; clock/power/temp before work: 1590, 54.72, 79
+idle 2.0 s, busyall : first token 59-token prompt  24.12 ms, 768-token  192.42 ms, stop 0.450 ms; clock/power/temp before work: 1590, 57.33, 82
+idle 5.0 s, none    : first token 59-token prompt  33.27 ms, 768-token  206.94 ms, stop 0.000 ms; clock/power/temp before work: 585, 33.59, 72
+idle 5.0 s, sleep   : first token 59-token prompt  24.24 ms, 768-token  163.76 ms, stop 0.226 ms; clock/power/temp before work: 1590, 55.11, 81
+idle 5.0 s, busy1   : first token 59-token prompt  24.98 ms, 768-token  175.06 ms, stop 0.197 ms; clock/power/temp before work: 1590, 52.41, 75
+idle 5.0 s, busyall : first token 59-token prompt  27.17 ms, 768-token  175.08 ms, stop 0.433 ms; clock/power/temp before work: 1590, 55.15, 77

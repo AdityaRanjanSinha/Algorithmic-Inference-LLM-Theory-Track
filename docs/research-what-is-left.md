@@ -759,3 +759,30 @@ Both ideas were left over from rounds 9 and 18; each has a catch, so this round 
   margins, the flips and the pass rate of a margin gate at several thresholds, plus the timing of both paths.
   Catch: one wrong first token costs correctness points, so only a gate with zero flips and a large safety
   factor would be worth building.
+
+## Round 23 on the T4 (23 Dec, `results/keepwarm_probe*`, `results/early_token_probe*`)
+
+**Keep-warm.** First token in ms (median of 3) after an idle gap, by what ran during the gap:
+
+| gap | none (59 / 768 tok) | sleep | busy1 | busyall |
+|---|---|---|---|---|
+| back-to-back | 26.3 / 166.4 | | | |
+| 0.2 s | 24.2 / 161.3 | 24.5 / 161.8 | 24.1 / 161.2 | 24.1 / 162.5 |
+| 1 s | 31.3 / 165.5 | 24.2 / 164.2 | 24.3 / 168.1 | 24.2 / 167.4 |
+| 2 s | 33.2 / 208.2 | 24.4 / 174.3 | 24.2 / 184.9 | 24.1 / 192.4 |
+| 5 s | 33.3 / 206.9 | 24.2 / 163.8 | 25.0 / 175.1 | 27.2 / 175.1 |
+
+Clock before work: none 1590 (0.2 s), 1410 (1 s), 585 MHz (2 and 5 s); every spinner 1590 MHz. Stop time
+0.20-0.45 ms. Power before work: none 34 W, sleep 48-55 W, busyall 50-57 W; busy spinners raise the temperature to
+79-82 C, which slows long prompts (busyall 192 ms after 2 s). So the sleeping spinner is the right form, and the
+clock drop is real and large (+29% on a 768-token prompt). Not built: public Burst arrivals span 240 ms (largest gap
+80 ms) and Pressure 160 ms, so inside a replay the GPU never idles long enough; the only case is a pause before
+the clock starts, which we cannot see. A spinner left running could also outlive our replay. Line closed unless the
+user chooses otherwise (to be declared in the report).
+
+**Early first token.** 240 benchmark-like text prompts (130-765 tokens) and 60 random-token prompts: 0 flips.
+Largest |logit difference| over the vocabulary: text median 0.031, max 0.053; random max 0.059. Text margins
+(top 1 - top 2) have quartiles 7.1 / 9.5 / 10.6, so a margin > 1 gate (17x the worst difference) passes 94%;
+random prompts have small margins (median 0.44, gate > 1 passes 10%). But the whole-prompt pass, which cannot use
+our CUDA graphs, is slower than the graphed chunks: 256 tokens 69.6 vs 63.9 ms, 512 154.1 vs 123.9, 768 258.0 vs
+188.1. No faster path means no earlier token. Line closed.

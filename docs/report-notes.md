@@ -210,6 +210,22 @@ Details: `docs/research-what-is-left.md` (sections "Round 19" to "Round 21 on th
   beside a chunk 2.1% (round 8). So lone long prompts stay at ~1.3-1.5x of the baseline (13-15 of 20).
 - **Never-seen random traces, seeds 300-304:** 40.00/40, all exact (`results/random_seed300_t4*`).
 
+### Rounds 22-23 (23 Dec): short last chunks, GPU clock keep-warm, early first token
+Details: `docs/research-what-is-left.md` (sections "Round 22" to "Round 23 on the T4"). All measurement only.
+- **Short last chunks:** 17-64 rows cost ~2.5 ms more per forward than 16 because cuBLAS switches to an in-kernel
+  sliced kernel; an own exact kernel would win too little (`results/partial_cost_probe*`).
+- **GPU clock keep-warm works as a mechanism:** with nothing running, the T4 clock falls to 585 MHz after ~1-2 s idle
+  and the next first token is 26-37% slower (59 tokens 33.2 vs 24.2 ms; 768 tokens 208 vs 161 ms). One sleeping
+  32-thread block left polling a pinned-memory flag during the gap keeps 1590 MHz (59 tokens 24.2 ms after 5 s;
+  768 tokens 164 ms), stops in 0.2 ms, and draws ~50 W instead of ~34 W. Busy spinners heat the card (up to 82 C)
+  and make long prompts slower than the sleeping one (`results/keepwarm_probe*`). Not built: the public traces have
+  no idle gap over 240 ms, so it would only matter for a pause the judge makes before the clock starts, and it is
+  a hardware-state trick the baseline does not get.
+- **Early first token, safe but not faster:** a whole-prompt pass changed no first token in 300 prompts (largest
+  logit difference 0.059; benchmark-like text prompts have a median top-1 margin of 9.5, so a margin > 1 gate would
+  pass 94% with 17x safety). But without CUDA graphs that pass is slower than our graphed chunks (768 tokens:
+  258 vs 188 ms), so there is nothing to gain (`results/early_token_probe*`).
+
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
 |---|---|---|
