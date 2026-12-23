@@ -1,0 +1,136 @@
+{
+ "seed404": {
+  "baseline_ms": 49.1,
+  "exact": 1.0,
+  "on": {
+   "ms": 28.0,
+   "ratio": 1.76,
+   "points": 17.55,
+   "why": "ok",
+   "starts": [
+    4,
+    4,
+    4
+   ]
+  },
+  "off": {
+   "ms": 42.1,
+   "ratio": 1.17,
+   "points": 11.67,
+   "why": "ok",
+   "starts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "B4": {
+  "baseline_ms": 298.3,
+  "exact": 1.0,
+  "on": {
+   "ms": 185.2,
+   "ratio": 1.61,
+   "points": 16.11,
+   "why": "ok",
+   "starts": [
+    8,
+    8,
+    8
+   ]
+  },
+  "off": {
+   "ms": 185.0,
+   "ratio": 1.61,
+   "points": 16.13,
+   "why": "ok",
+   "starts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "B5": {
+  "baseline_ms": 127.5,
+  "exact": 1.0,
+  "on": {
+   "ms": 76.8,
+   "ratio": 1.66,
+   "points": 16.59,
+   "why": "ok",
+   "starts": [
+    13,
+    13,
+    13
+   ]
+  },
+  "off": {
+   "ms": 77.8,
+   "ratio": 1.64,
+   "points": 16.38,
+   "why": "ok",
+   "starts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "S1 mixed, 1.5-2.5 s apart": {
+  "baseline_ms": 268.4,
+  "exact": 1.0,
+  "on": {
+   "ms": 187.0,
+   "ratio": 1.44,
+   "points": 14.35,
+   "why": "ok",
+   "starts": [
+    5,
+    5,
+    5
+   ]
+  },
+  "off": {
+   "ms": 206.9,
+   "ratio": 1.3,
+   "points": 12.98,
+   "why": "ok",
+   "starts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "S2 128-token every 1.2 s": {
+  "baseline_ms": 56.9,
+  "exact": 1.0,
+  "on": {
+   "ms": 39.0,
+   "ratio": 1.46,
+   "points": 14.59,
+   "why": "ok",
+   "starts": [
+    7,
+    7,
+    7
+   ]
+  },
+  "off": {
+   "ms": 42.2,
+   "ratio": 1.35,
+   "points": 13.48,
+   "why": "ok",
+   "starts": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "safety": {
+  "sync_after_replay_ms": 2000.0,
+  "sync_after_stop_all_ms": 0.48
+ }
+}

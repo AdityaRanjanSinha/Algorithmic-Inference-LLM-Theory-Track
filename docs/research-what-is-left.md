@@ -804,3 +804,9 @@ of round 23. The user chose to build keep-warm and declare it. `dotc/keepwarm.py
 - tests: `tests/test_keepwarm.py` (hook order on a simulated sparse trace, dropped-engine finalizer, never on CPU or
   baseline). T4: `tools/check_keepwarm.py` (Colab step 33): 5 sparse Burst traces, keep-warm ON vs OFF vs the
   baseline, exactness, and the leak check.
+
+## Round 26 on the T4 (23 Dec, `results/keepwarm_check*`, `results/random_seed400_kw_t4*`)
+Canary PASS, init 65.1 s, keep-warm True. Sparse Burst traces, points ON / OFF: seed 404 17.55 / 11.67, S1 14.35 /
+12.98, S2 14.59 / 13.48, B4 16.11 / 16.13, B5 16.59 / 16.38 (mean 15.84 / 14.13), all exact. Seeds 400-404:
+40.00/40 (step 32 without it: 38.31). Leak check: sync after the last step 2,000 ms (self-stop), after stop_all
+0.48 ms. Kept on by default.

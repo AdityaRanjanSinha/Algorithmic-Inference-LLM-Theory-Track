@@ -1,0 +1,8 @@
+keep-warm: True on, stops itself after 2 s
+seed404                      (3 requests over 2141 ms): baseline    49.1 ms | keep-warm ON    28.0 ms (1.76x) = 17.55/20 | OFF    42.1 ms (1.17x) = 11.67/20 | exact 1.000 | kernel starts per run [4, 4, 4]
+B4                           (7 requests over 4200 ms): baseline   298.3 ms | keep-warm ON   185.2 ms (1.61x) = 16.11/20 | OFF   185.0 ms (1.61x) = 16.13/20 | exact 1.000 | kernel starts per run [8, 8, 8]
+B5                           (12 requests over 4400 ms): baseline   127.5 ms | keep-warm ON    76.8 ms (1.66x) = 16.59/20 | OFF    77.8 ms (1.64x) = 16.38/20 | exact 1.000 | kernel starts per run [13, 13, 13]
+S1 mixed, 1.5-2.5 s apart    (4 requests over 6000 ms): baseline   268.4 ms | keep-warm ON   187.0 ms (1.44x) = 14.35/20 | OFF   206.9 ms (1.30x) = 12.98/20 | exact 1.000 | kernel starts per run [5, 5, 5]
+S2 128-token every 1.2 s     (6 requests over 6000 ms): baseline    56.9 ms | keep-warm ON    39.0 ms (1.46x) = 14.59/20 | OFF    42.2 ms (1.35x) = 13.48/20 | exact 1.000 | kernel starts per run [7, 7, 7]
+mean points: keep-warm ON 15.84, OFF 14.13; all exact: True
+safety: after the last step a full sync waited 2000 ms (kernel stops itself after 2 s); after stop_all() 0.48 ms

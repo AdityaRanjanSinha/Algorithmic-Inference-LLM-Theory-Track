@@ -272,13 +272,30 @@ Details: `docs/research-what-is-left.md` (sections "Round 22" to "Round 23 on th
   pass 94% with 17x safety). But without CUDA graphs that pass is slower than our graphed chunks (768 tokens:
   258 vs 188 ms), so there is nothing to gain (`results/early_token_probe*`).
 
+### Round 26 (23 Dec): GPU clock keep-warm in the engine (declared; T4 confirmed, GitHub 6ea35c2)
+- **What and why:** after ~1 s without work the T4 drops its clock to 585 MHz and the next first token is 26-37%
+  slower (round 23). When a step leaves no work (the driver waits for the next release) the engine launches one
+  32-thread kernel that sleeps 2 us at a time and polls a pinned-memory flag; the next step flips the flag and it
+  returns. It changes the GPU's clock state, never the computation. Safeguards: self-stop after 2 s, stopped by
+  every new engine, a dropped engine and process exit; `DOTC_KEEPWARM=0` turns it off; baseline never uses it,
+  ablation does (shared engine), so optimized vs ablation still differs only in the scheduler (`dotc/keepwarm.py`).
+- **T4 (Colab step 33, all exact):** canary PASS, initialisation 65.1 s of 120 (`results/startup_check*`).
+  Five sparse Burst traces, ON vs OFF vs baseline (`results/keepwarm_check*`): seed 404 (3 requests over 2.1 s)
+  28.0 vs 42.1 ms = 17.55 vs 11.67 points; S1 (1.5-2.5 s apart) 187 vs 207 ms = 14.35 vs 12.98; S2 (every 1.2 s)
+  39.0 vs 42.2 ms = 14.59 vs 13.48; B4/B5 (0.7 / 0.4 s apart, below the ~1 s drop) unchanged. Mean 14.13 -> 15.84.
+  Never-seen seeds 400-404 again: **40.00/40** (was 38.31 in step 32; seed 404 11.57 -> 20.00)
+  (`results/random_seed400_kw_t4*`).
+- **Safety measured:** after a replay's last step a full GPU sync waited exactly 2,000 ms (the self-stop); after
+  `stop_all()` 0.48 ms. Remaining exposure to declare: up to 2 s of one sleeping block after our last step.
+- **Not changed:** lone long prompts arriving back to back (B2: no idle gap) stay at their floor.
+
 ## Evidence map: which file answers which report check
 | Rubric check (5 pts each) | What to show | Where |
 |---|---|---|
 | Rerunnable submission | The one command and what it writes | README "Reproduce"; `python bench/run_practice.py --out results/practice.json` |
 | Controlled comparison | Baseline / optimized / ablation on both workloads; ablation = same engine, reuse and graphs, only the scheduler swapped for the reference one | `results/practice.json` `summary`; `submission.py` (variant switch) |
 | Measurement to mechanism | One measured difference + the trace/counter + the code line | `decision_strip.png` and `decision_trace.pressure.optimized` around the worst gap; `dotc/policy.py` `fits`; or Burst `slot clock` commits + `admit` events vs the ablation's trace |
-| Limits and interpretation | A real limit or regression and its cause | Lone long prompt ~160 ms whatever the arrangement (rounds 18 and 21, `results/wavefront_probe*`); P4 regression from a learned pass cost and its fix (`results/strict_r19_t4*` vs `strict_r20_t4*`); Pressure floors: one chunk + 4 decodes, and the start-up gap 3 chunks + 1 decode (single-newcomer traces at 1.87x); start-up gap 3c + d; GPU clock drop after 1 s idle (+38% on the first prefill, `results/idle_probe.json`); memory (peak 9.5-10.7 GB vs 3.1 GB: graph pool + decode shadows); pipelined readback and two CUDA streams measured and rejected (`results/concurrency_probe.json`, 2.1%); batching / speculation flip 5-9 of 192 prompts (`results/exactness_probe.json`) |
+| Limits and interpretation | A real limit or regression and its cause | Lone long prompt ~160 ms whatever the arrangement (rounds 18 and 21, `results/wavefront_probe*`); P4 regression from a learned pass cost and its fix (`results/strict_r19_t4*` vs `strict_r20_t4*`); Pressure floors: one chunk + 4 decodes, and the start-up gap 3 chunks + 1 decode (single-newcomer traces at 1.87x); start-up gap 3c + d; GPU clock drop after 1 s idle (+38% on the first prefill, `results/idle_probe.json`; addressed by keep-warm, round 26, declared); memory (peak 9.5-10.7 GB vs 3.1 GB: graph pool + decode shadows); pipelined readback and two CUDA streams measured and rejected (`results/concurrency_probe.json`, 2.1%); batching / speculation flip 5-9 of 192 prompts (`results/exactness_probe.json`) |
 
 ## 4. Analysis (pick one win and one limit)
 - **Win, with a counter:** the decision trace in `results/practice.json` (`decision_trace.burst.optimized`; older files: `decision_trace.burst`) has a reason on each commit. Count `slot clock` decodes and look at when queued requests get `admit`ted. Compare with the baseline, where the first slot frees only after round-robin decoding of all 8. Also `counters`: chunks and decodes computed vs copied (`reused_prompt_tokens`, `copied_tokens`).
