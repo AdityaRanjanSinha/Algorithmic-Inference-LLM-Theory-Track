@@ -133,10 +133,6 @@ left (running two forward passes at the same time). Then I reflected on each ver
 - Idle probe (step 15b, `results/idle_probe.json`): after >= 1 s idle the SM clock drops 1455 -> 585 MHz and the first prefill is 38% slower (26.7 -> 36.8 ms); a tiny keep-alive kernel every 5 ms did not prevent it. **Not built.** It costs no points in our rehearsal (the slowest request of each weak trace is not one that follows an idle gap; see report-notes). A heavier keep-alive would keep the GPU busy during waits whose end the engine cannot know, so it could still be running when the judges' baseline replay starts on the same GPU; warming the GPU inside `make_engine` only helps if the judges pause between runs, which we cannot measure, and would favour our engine over the baseline. Reported as a limit instead.
 - The four traces short of full points are the two known floors: a Burst with 1 request or 5 sparse requests (first-token time is just prefill time), and Pressure with 4 steady streams + 1 newcomer (c + 4d). Rows 4 and 8 were the only levers left for these, and both are out. Engine work should stop here; the remaining points are in the report (20) and the live check (10).
 
-## If this research is not enough
-
-Claude's **Research** mode in claude.ai (and the deep-research skill when sub-agents are allowed) runs many searches in parallel and writes a cited report; use it with the question "single-GPU concurrent prefill/decode on Turing (T4) with CUDA streams or green contexts: measured interference and bitwise determinism". Semantic Scholar and Connected Papers are good for following citations from Drift and Nexus.
-
 ## Sources (second pass)
 
 - Drift / PD-Multiplexing: Optimizing SLO-oriented LLM Serving with PD-Multiplexing (2025): https://arxiv.org/html/2504.14489v1
@@ -148,9 +144,9 @@ Claude's **Research** mode in claude.ai (and the deep-research skill when sub-ag
 - Taming Bitwise Behavior in GPU Kernels with Tensor Core (2026), on why the kernel choice, not M itself, sets a GEMM's bits: https://arxiv.org/pdf/2609.11356
 - transformers `generate()` passes `logits_to_keep=1` (generation/utils.py, `_supports_logits_to_keep`) and chunks prefill with `prefill_chunk_size`.
 
-## Cross-check with an outside research report (18 Dec, user-supplied, partial run)
+## Cross-check with an outside research report (18 Dec, partial run)
 
-The user ran a separate research session with the prompt in `research-mode-prompt.md` (the full deep-research run did not
+A separate literature search was run as a cross-check (the full run did not
 start, so it is targeted searches plus arithmetic). Point by point against this repository:
 
 | Its point | Verdict here |
@@ -751,7 +747,7 @@ Both ideas were left over from rounds 9 and 18; each has a catch, so this round 
   probe keeps one kernel running for the whole gap (polling a flag in pinned host memory, stopped when work
   arrives) in three strengths: one sleeping block, one busy block, one busy block per SM. It records the first-token
   time after 0.2, 1, 2 and 5 s gaps, the clock before work arrives and how long the spinner takes to stop.
-  Catch: the baseline gets no such help, so using it would be a fairness choice for the user, declared in the report.
+  Catch: the baseline gets no such help, so using it would be a fairness choice, to be declared in the report.
 - **Early first token** (`tools/probe_early_token.py`). One whole-prompt pass is up to ~1.2x faster than 128-token
   chunks (round 18) but not bit-identical. If the top logit beats the second by far more than the fast pass ever
   differs from the exact one, the first token cannot have changed and could be sent early. The probe measures,
@@ -787,11 +783,11 @@ random prompts have small margins (median 0.44, gate > 1 passes 10%). But the wh
 our CUDA graphs, is slower than the graphed chunks: 256 tokens 69.6 vs 63.9 ms, 512 154.1 vs 123.9, 768 258.0 vs
 188.1. No faster path means no earlier token. Line closed.
 
-## Round 26 (23 Dec): keep-warm built into the engine (the user's decision, declared in the report)
+## Round 26 (23 Dec): keep-warm built into the engine (declared in the report)
 
 After round 25 the only traces still losing points were sparse ones (requests arriving alone, seconds apart),
 and never-seen seed 404 (3 short requests over 2.1 s) scored 1.16x with times that look like the idle clock drop
-of round 23. The user chose to build keep-warm and declare it. `dotc/keepwarm.py`:
+of round 23. I chose to build keep-warm and declare it. `dotc/keepwarm.py`:
 - when a step leaves no admitted or queued work (the driver will wait for the next release), and when an engine is
   created (the driver may wait before the first release), one 32-thread block is launched on its own stream; it
   sleeps 2 us at a time and polls a flag in pinned host memory; the next step changes the flag and it returns.

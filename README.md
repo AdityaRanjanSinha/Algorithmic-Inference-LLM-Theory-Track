@@ -1,70 +1,127 @@
-# Drafts on Two Clocks: a two-clock scheduler with exact prefix reuse
+# Drafts on Two Clocks: exact-output scheduling and execution on one T4
 
 Submission for the IICPC "Algorithmic Inference & LLM Theory" track. Target: Qwen/Qwen2.5-1.5B (FP16) on one Colab T4.
+The report is `report.pdf`; the raw public run is `results/practice.json`.
+
+## Results (public pair, Colab T4, medians of 3 replays, all 18 runs exact)
+
+| | Baseline | Ablation | Optimized |
+|---|---|---|---|
+| Burst p95 time to first token | 8,287.8 ms | 1,573.1 ms | **1,371.8 ms (6.04x)** |
+| Pressure p95 worst gap | 379.6 ms | 90.4 ms | **78.4 ms (4.84x)** |
+| Pressure p95 time to first token | 12,070 ms | 2,895 ms | 2,747 ms |
+| Makespan, Burst / Pressure | 11,549 / 13,453 ms | 2,346 / 3,555 ms | 2,273 / 3,461 ms |
+| Peak allocated MiB, Burst / Pressure | 3,075 / 3,106 | 7,990 / 8,218 | 8,043 / 8,224 |
+
+Beyond the public pair (all exact): 27 stricter edge-case traces (`bench/strict.py`): Burst 18.70/20, Pressure 20.00/20
+(`results/strict_final_t4*`); random traces from seeds never used for tuning, 500-504: 40.00/40 latency points
+(`results/random_seed500_t4*`).
 
 ## Reproduce `results/practice.json` (one command, on a Colab T4)
 
 ```bash
 python bench/setup_t4.py                                   # organisers' pinned environment (once per Colab runtime)
-python bench/run_practice.py --out results/practice.json   # THE command: writes results/practice.json
+python bench/run_practice.py --out results/practice.json   # the command: writes results/practice.json
 ```
 
-`run_practice.py` tokenises the public traces itself if `public-inputs.json` is missing (same code as `bench/prepare_inputs.py`), then runs baseline, optimized and ablation, 3 fresh replays each, on Burst and Streaming Pressure, after the brief's warmup, and writes the raw JSON (`environment`, `workloads.<family>.<variant>.trials[]` with `peak_allocated_mib`, `token_ids`, `scheduled_arrival_ms`, `commit_ms`), plus the oracle outputs, medians, engine counters and the decision trace of trial 1 of every variant. The baseline runs before the CUDA graphs are built, so its peak memory does not include graph memory. `python tools/make_figures.py` then draws the report figures into `results/figures/`. `colab_run.ipynb` runs all of it step by step.
+`run_practice.py` tokenises the public traces itself (same code as `bench/prepare_inputs.py`), then runs baseline,
+optimized and ablation, 3 fresh replays each, on Burst and Streaming Pressure, after the brief's warmup. It writes the raw
+JSON (`environment`, `workloads.<family>.<variant>.trials[]` with `peak_allocated_mib`, `token_ids`,
+`scheduled_arrival_ms`, `commit_ms`) plus the oracle check, medians, engine counters and the decision trace of trial 1
+of every variant; `results/practice_log.txt` is the table of medians. The baseline runs before the CUDA graphs are
+built, so its peak memory does not include graph memory. `python tools/make_figures.py` draws the figures in
+`results/figures/`. `colab_run.ipynb` runs every step (setup, checks, practice run, stricter traces, probes) on a T4.
 
-## Design in one paragraph
+## Variants
 
-Every forward pass is exactly what the oracle does for a request running alone: one request, one 128-token-aligned prefill chunk or one single-token decode, greedy argmax. So outputs are exact by construction, and all the gains come from **when** work runs and from **not redoing** work:
+- `optimized`: our engine + `TwoClockPolicy`.
+- `ablation`: the same engine (every execution mechanism below, prefix reuse, keep-warm) driven by the reference
+  scheduler (`BaselinePolicy`: FIFO, decode every active stream each round, one prompt chunk per step). It changes one
+  mechanism, the scheduler.
+- `baseline` (driver only): the brief's target-only baseline, one request per forward, no graphs, no reuse.
 
-1. **Two-clock scheduler** (`dotc/policy.py`, `TwoClockPolicy`, the mechanism the ablation switches off). Each step decodes every *protected* stream once (streams that were already running before the current newcomers arrived), then spends a time budget G = (protected decode round + one chunk) on prefill for the oldest newcomer, on finishing the request closest to completion when the queue is full (frees a slot), and on the remaining streams. A starvation guard keeps every stream moving.
-2. **Exact prefix reuse** (`dotc/engine.py`). The KV cache of a prompt's first 128·k tokens, and the first token of a whole prompt, are stored when computed. A later request with the same 128-aligned prefix copies the KV instead of recomputing it; a request with an identical prompt copies the earlier request's output tokens (greedy decoding is deterministic) and continues from its cache if it needs more.
+## Design
 
-Two smaller exact savings (round 8): chunks inside a prompt skip the output head (only the last chunk's token is needed; the skipped part writes no KV), and the budget check counts the waiting stream's own next decode, so a round that contains a prefill chunk holds no extra decode.
+**Exactness rule.** Every request runs exactly the forwards the reference runs for it alone: the same 128-token prompt
+chunks and one-token decodes, greedy argmax with lowest id on ties. On the T4, ordinary batching changed 7-9 of 192
+outputs and speculative verification 5-8 (`results/exactness_probe.json`), so neither is used. Speed comes only from
+running the same arithmetic more cheaply, and from the order of work. Every mechanism that touches arithmetic is
+checked bit for bit against plain transformers when the engine starts, and switches itself off if a check fails.
 
-3. **Piecewise CUDA graphs** (`dotc/graphs.py`, on for `optimized` and `ablation`, off for `baseline`). On the T4 a forward pass is mostly CPU time launching ~500 small GPU kernels. The graphs replay the same kernels with one launch per layer segment. Attention is left outside the graphs and runs exactly as transformers runs it, on the exact-length cache, so the arithmetic is unchanged. When the engine starts it compares graph and plain outputs bit for bit (prefill chunks and decodes); any difference switches graphs off. `DOTC_GRAPHS=0` switches them off by hand.
+**One step** (`dotc/engine.py` `Engine.step`, `dotc/policy.py` `TwoClockPolicy.plan`):
 
-   Round 9: inside the graphs, the small elementwise steps (residual add + RMSNorm parts, SiLU×up, rotary embedding) can run as merged Triton kernels (`dotc/fused.py`) that repeat PyTorch's float operations one for one (same float32 math, same rounding points, no fused multiply-add, the same `expf`). At start-up they are checked against PyTorch on all 65,536 half values for SiLU and on real layer inputs, then the whole forward is checked bit for bit; any difference falls back to the unmerged graphs. `DOTC_FUSED=0` switches them off by hand.
+1. Stop the idle keep-warm kernel if it runs; admit arrived requests in arrival order, up to 8 active.
+2. Free work: copy 128-aligned prefix blocks already computed in this replay; a request with an identical prompt copies
+   the earlier request's tokens.
+3. Gap clock: streams that arrived within 50 ms of the oldest decoding stream are protected; each gets one decode,
+   collected into one batched pass.
+4. TTFT clock: chunks of the oldest unfinished prompt run while the round still fits the budget G = one protected round
+   + one chunk, counting the stream's own next decode (`fits()`).
+5. Slot clock: if requests wait behind 8 full slots, finish the request with least work left.
+6. Later arrivals decode in the leftover budget (starvation guard) and join the batched pass when one more row is cheap.
+7. Run the pass, emit every committed token; if no work is admitted or queued, start keep-warm.
 
-   Round 10: on the T4, PyTorch computes a decode token's attention in float32 and, at every step, converts and copies the whole cache again (float16 to float32, 2 key/value heads to 12, keys times the scale). Those are element-by-element steps whose results never change for old tokens, so `dotc/shadow.py` keeps that float32 copy per request and adds only the new token each step; the same matrix products and softmax then run on the same numbers. It is checked bit for bit against the plain transformers decode at start-up (several contexts, 32 steps each) and falls back by itself. `DOTC_SHADOW=0` switches it off.
+Costs come from an online model seeded at warmup (`dotc/model_ops.py`).
+
+**Cache ownership.** Each request owns a transformers `DynamicCache` and a float32 copy of its keys and values for decode
+attention (`dotc/shadow.py`). Prefix blocks are copied into the new request's own cache, within one replay only; both are
+freed when the request finishes; nothing survives between timed replays.
+
+**Cheaper exact execution** (switch names in brackets turn each one off):
+
+| Mechanism | File | Effect on the T4 (`results/graph_check_log.txt`) |
+|---|---|---|
+| Piecewise CUDA graphs for decode and all 128 chunk lengths; attention runs eagerly on the exact-length cache (`DOTC_GRAPHS=0`) | `dotc/graphs.py` | decode 35.9 -> 16.8 ms, chunk 34.6 -> 26.5 ms |
+| Merged elementwise kernels that repeat PyTorch's float steps exactly (`DOTC_FUSED=0`) | `dotc/fused.py` | decode -6%, chunk -10% |
+| Decode attention on a float32 copy that grows by one token per step (`DOTC_SHADOW=0`) | `dotc/shadow.py` | decode at ~1,024 tokens 22.3 -> 18.5 ms |
+| Output head only on the last 16 rows of a final chunk, for the lengths where cuBLAS gives the same bits (`DOTC_HEAD_ROWS=0`) | `dotc/graphs.py` | last chunk 33.0 -> 29.8 ms |
+| Exact batched decode: a CUDA kernel that adds in the order cuBLAS's one-row product uses (recovered on the T4 with order-revealing inputs, `dotc/gemv_params.json`), for up to 8 rows (`DOTC_BDECODE=0`) | `dotc/bdecode.py`, `dotc/gemv_cuda.py` | 8 decodes 137.1 -> 41.2 ms |
+| Keep-warm, below (`DOTC_KEEPWARM=0`) | `dotc/keepwarm.py` | sparse traces, see below |
+
+**Keep-warm (declared).** After about 1 s without work the T4 drops its clock from about 1590 to 585 MHz, and the next
+first token is 26-37% slower (`results/keepwarm_probe*`). When a step leaves no work, the engine launches one 32-thread
+kernel that sleeps 2 us at a time and polls a pinned-memory flag; the next step flips the flag and it returns. It
+changes the GPU's clock state, never the computation or any model state. It stops itself after 2 s, every
+`make_engine` stops a running one (measured 0.48 ms), and the baseline never uses it. Effect on 5 sparse Burst traces:
+mean 14.13 -> 15.84 points, seed 404 11.67 -> 17.55 (`results/keepwarm_check*`).
+
+Built, measured exact and switched off by default because they were not faster: several chunks in one forward
+(`dotc/multi.py`), own tensor-core prompt kernels (`dotc/tc_gemm.py`, `dotc/tc_fast.py`, `dotc/tc_prefill.py`),
+chunks of one prompt in parallel (`dotc/wavefront.py`), pipelined token readback. The research log with every
+measurement is `docs/research-what-is-left.md`.
 
 ## Files
 
 | Path | What it is |
 |---|---|
-| `submission.py` | Judge adapter: `make_engine(context, variant)`; `optimized` = two-clock + reuse, `ablation` = baseline policy + reuse |
-| `dotc/engine.py` | Request bookkeeping, admission (FIFO, max 8), 8-commits rule, prefix and identical-prompt reuse, decision trace |
-| `dotc/policy.py` | `BaselinePolicy` (reference) and `TwoClockPolicy` (ours) |
-| `dotc/model_ops.py` | The only code that calls the model; online timing estimates; turns CUDA graphs on only if they pass a bitwise self-check |
-| `dotc/graphs.py` | Piecewise CUDA graphs: everything except attention is replayed from captured graphs; attention runs normally on the exact-length cache |
-| `dotc/fused.py` | Round 9: merged elementwise Triton kernels that repeat PyTorch's float steps exactly, with their start-up check (`DOTC_FUSED=0` turns them off) |
-| `dotc/shadow.py` | Round 10: decode attention on a per-request float32 copy of the cache that grows by one token per step (`DOTC_SHADOW=0` turns it off) |
-| `tools/probe_bcast_batch.py` | Round 11 probe: do one-row products batched with a broadcast weight (`bmm`, batch stride 0) keep each row's bits, and are they faster? |
+| `submission.py` | Judge adapter: `make_engine(context, variant)` for `optimized` and `ablation` |
+| `dotc/engine.py` | Requests, admission (FIFO, max 8), 8-commits rule, prefix and identical-prompt reuse, counters, decision trace |
+| `dotc/policy.py` | `BaselinePolicy` (reference order) and `TwoClockPolicy` (ours) |
+| `dotc/model_ops.py` | The only code that calls the model; cost model; start-up self-checks; keep-warm hooks |
+| `dotc/graphs.py`, `dotc/fused.py`, `dotc/shadow.py` | CUDA graphs, merged kernels, decode attention copy |
+| `dotc/bdecode.py`, `dotc/gemv.py`, `dotc/gemv_cuda.py` | Exact batched decode and its kernels (`gemv_params.json`: recovered cuBLAS order; `gemv_cuda_tune.json`: T4 tuning) |
+| `dotc/keepwarm.py` | Idle keep-warm kernel |
 | `dotc/oracle.py` | Independent reference: each request alone, 128-token chunks, greedy |
-| `dotc/sim.py`, `bench/simulate.py` | Cost-model simulator that runs the same engine and policy code on a virtual clock |
-| `bench/driver.py` | Practice driver following the brief (arrival order, pressure trigger, timestamps, contract checks) |
+| `dotc/sim.py`, `bench/simulate.py` | Simulator that runs the same engine and policy code on a virtual clock with measured costs |
+| `bench/driver.py`, `bench/metrics.py` | Practice driver following the brief (arrival order, Pressure trigger, timestamps in `emit`, contract checks) and metrics |
 | `bench/run_practice.py` | The reproduction command |
-| `bench/run_random.py` | Hidden-trace rehearsal on the GPU: random traces (held-out seeds), baseline vs optimized, official points per trace, simulator comparison |
-| `bench/live_check.py` | Live check: `LiveSession` (load once in the notebook) runs the mini-trace or a judge-supplied trace, prints every timestamp, counters and the decisions inside the worst gap (`docs/live-check-plan.md`) |
-| `tools/make_figures.py` | Report figures from `results/practice.json` and `results/random_t4.json` |
-| `tools/probe_oracle_style.py` | T4 probe: does computing the first token from all rows vs the last row (as `generate()` does) ever change it? |
-| `tools/probe_concurrency.py` | T4 probe: a prefill chunk on a second CUDA stream at the same time as the decodes: round time and bitwise check |
-| `tools/check_pipeline.py` | T4 check: decode cost with and without the pipelined readback, public traces exact both ways |
-| `tools/check_graphs.py` | T4 check: graph self-check, decode/chunk timings with and without graphs, 6 public requests vs the oracle |
-| `bench/tune.py` | Grid search of the scheduler's settings on the simulator under three T4 cost models |
-| `tools/probe_exactness.py` | Large T4 probe: batched decode and speculative verification vs the oracle on 192 prompts, with near-tie margins |
-| `tools/probe_batch_invariance.py` | T4 probe: is batching bitwise exact? (why we do not batch) |
-| `tests/` | CPU tests: exactness vs the oracle, reuse, contract, canary, mutation test |
-| `docs/research-what-is-left.md` | Where the remaining points are, which published ideas fit an exact engine and which do not |
-| `docs/EXPLAINED.md` | Everything explained from first principles (start here) |
-| `docs/` | Walkthrough, report notes, Colab steps |
-
-## Colab autopilot (research loop)
-
-`colab_autopilot.ipynb` + `tools/colab_runner.py`: the Colab T4 runs experiment scripts pushed to the branch `colab-jobs` (`jobs/<id>.sh`) and pushes each job's log, `status.json` and output files to the branch `colab-results` (`<id>/`). Used for the round 11+ experiments; it never touches `main`. A fine-grained GitHub token limited to this repository (Contents: read and write) is stored as the Colab secret `GH_TOKEN`; jobs do not see it.
+| `bench/run_strict.py`, `bench/strict.py` | 27 stricter traces, three variants |
+| `bench/run_random.py` | Random traces from held-out seeds, official points per trace |
+| `bench/live_check.py` | Live check: runs a mini-trace or a supplied trace, prints every timestamp, the counters and what ran inside the worst gap |
+| `tools/check_*.py`, `tools/probe_*.py` | T4 checks and probes behind every number in `results/` |
+| `tests/` | CPU tests: exactness against the oracle, reuse, adapter contract, canaries, kernels against their CPU models |
+| `results/` | Raw T4 outputs and logs; `practice.json` is the public run |
 
 ## Tests (CPU, no GPU needed)
 
 ```bash
-pip install pytest && python -m pytest -q tests      # 18 tests, ~15 s
-python -m tests.stress_cpu --n 30                    # 2,415 request outputs vs the oracle, ~2 min
-python -m bench.simulate --n 60                      # policy comparison on public + 120 random traces
+pip install pytest && python -m pytest -q tests      # 89 tests, about 3 minutes
+python -m tests.stress_cpu --n 30                    # random traces, every output against the oracle
 ```
+
+## Contributions, reused code and AI assistance
+
+Solo entry by Aditya Ranjan Sinha. I directed the work, chose between options at each decision point and ran every T4
+experiment. The code, kernels, tests and probes were written with Claude (Anthropic) as an AI coding assistant.
+Reused: PyTorch (including its NVRTC compiler), Hugging Face transformers (Qwen2 model code), Triton; the benchmark rules
+follow the organisers' brief and `bench/setup_t4.py` installs their pinned environment.
