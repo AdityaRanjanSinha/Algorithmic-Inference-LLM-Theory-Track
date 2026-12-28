@@ -121,7 +121,8 @@ python -m tests.stress_cpu --n 30                    # random traces, every outp
 
 ## Contributions, reused code and AI assistance
 
-Solo entry by Aditya Ranjan Sinha. I directed the work, chose between options at each decision point and ran every T4
-experiment. The code, kernels, tests and probes were written with Claude (Anthropic) as an AI coding assistant.
+Solo entry by Aditya Ranjan Sinha. I set the goals, chose which ideas to pursue at each decision point and ran every
+experiment on the T4. Claude (Anthropic) was used as an AI coding assistant to research ideas and to write the code,
+kernels, tests and probes under my direction.
 Reused: PyTorch (including its NVRTC compiler), Hugging Face transformers (Qwen2 model code), Triton; the benchmark rules
 follow the organisers' brief and `bench/setup_t4.py` installs their pinned environment.
