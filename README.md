@@ -17,6 +17,21 @@ Beyond the public pair (all exact): 27 stricter edge-case traces (`bench/strict.
 (`results/strict_final_t4*`); random traces from seeds never used for tuning, 500-504: 40.00/40 latency points
 (`results/random_seed500_t4*`).
 
+## Run from a clean checkout (Colab T4)
+
+In Colab: Runtime → Change runtime type → T4 GPU. Then, from a terminal (in a notebook cell, put `!` before each
+command and use `%cd` instead of `cd`):
+
+```bash
+git clone https://github.com/AdityaRanjanSinha/Algorithmic-Inference-LLM-Theory-Track.git
+cd Algorithmic-Inference-LLM-Theory-Track
+python bench/setup_t4.py
+python bench/run_practice.py --out results/practice.json
+```
+
+The run downloads Qwen2.5-1.5B at the pinned revision and takes about 20-30 minutes. The first `make_engine` call builds
+and self-checks the CUDA graphs (63-72 s on our T4 runs, inside the 120 s init limit).
+
 ## Reproduce `results/practice.json` (one command, on a Colab T4)
 
 ```bash
@@ -30,7 +45,8 @@ JSON (`environment`, `workloads.<family>.<variant>.trials[]` with `peak_allocate
 `scheduled_arrival_ms`, `commit_ms`) plus the oracle check, medians, engine counters and the decision trace of trial 1
 of every variant; `results/practice_log.txt` is the table of medians. The baseline runs before the CUDA graphs are
 built, so its peak memory does not include graph memory. `python tools/make_figures.py` draws the figures in
-`results/figures/`. `colab_run.ipynb` runs every step (setup, checks, practice run, stricter traces, probes) on a T4.
+`results/figures/`. `colab_run.ipynb`: steps 1-3 then step 24 reproduce `results/practice.json`;
+the other steps are our development probes and are not needed.
 
 ## Variants
 
@@ -115,8 +131,9 @@ measurement is `docs/research-what-is-left.md`.
 ## Tests (CPU, no GPU needed)
 
 ```bash
-pip install pytest && python -m pytest -q tests      # 89 tests, about 3 minutes
+pip install pytest && python -m pytest -q tests      # 89 tests, about 3-7 minutes
 python -m tests.stress_cpu --n 30                    # random traces, every output against the oracle
+python bench/run_practice.py --cpu-smoke             # the full practice command on a tiny CPU model, ~3 min, writes /tmp
 ```
 
 ## Contributions, reused code and AI assistance
